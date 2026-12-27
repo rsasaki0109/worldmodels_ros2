@@ -37,8 +37,9 @@ diverge by action. Learning-free episodic planning — see
   what it does not improve yet.
 - **Train on your own rosbag** — camera + LiDAR recordings become an occupancy
   head, [with no annotation](#your-own-robot-train-from-a-rosbag).
-- **C++ inference** — [`world_model_cpp`](world_model_cpp/README.md) runs the
-  occupancy head without Python or PyTorch (library; `pixels` encoder for now).
+- **C++ runtime** — one [`occupancy_node`](world_model_runtime/README.md) takes
+  camera images to Nav2-ready occupancy without Python or PyTorch (`pixels`
+  encoder for now; JEPA encoders run in the Python runtime).
 - **Local ⟷ remote split** — host heavy models (Cosmos/DreamZero class) on a GPU
   box over a shared JSON wire; ROS 2 clients are unchanged. The bundled server is
   a reference host, so you bring the heavy model's adapter.
@@ -240,7 +241,8 @@ Open the counterfactual clip in [Foxglove](https://foxglove.dev/) with layout
 | `world_model_costmap` | ament_cmake (C++) | **compiled** `nav2_costmap_2d::Layer` that stamps predicted `FutureOccupancy` into the costmap |
 | `world_model_dwb_critics` | ament_cmake (C++) | **compiled** `dwb_core::TrajectoryCritic` that scores DWB rollouts against predicted occupancy |
 | `world_model_mppi_critics` | ament_cmake (C++) | **compiled** MPPI critic that scores trajectories against predicted occupancy *in time* (the point at t vs the prediction for t) |
-| `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. A library for now, not yet a ROS node ([README](world_model_cpp/README.md)) |
+| `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. ROS-free library ([README](world_model_cpp/README.md)) |
+| `world_model_runtime` | ament_cmake (C++) | `occupancy_node`: camera image → `FutureOccupancy` on `world_model_cpp`; drop-in for `bag_relay` + `runtime_node` with `pixels` heads ([README](world_model_runtime/README.md)) |
 | `world_model_bringup` | ament_cmake | launch files + demo config |
 
 ## Architecture

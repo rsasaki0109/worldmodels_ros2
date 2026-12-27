@@ -33,7 +33,7 @@ int main(int argc, char ** argv)
         image[i] = static_cast<std::uint8_t>((i * 7 + static_cast<std::size_t>(t + 5) * 13) & 0xff);
       }
       const auto start = std::chrono::steady_clock::now();
-      predictor.predict({image.data(), height, width, 3, 0}, ego);
+      predictor.predict({image.data(), height, width, 3, 0, false}, ego);
       const std::chrono::duration<double, std::milli> d = std::chrono::steady_clock::now() - start;
       if (t >= 0) {
         ms.push_back(d.count());

@@ -11,6 +11,7 @@
 
   <exec_depend>world_model_py</exec_depend>
   <exec_depend>world_model_msgs</exec_depend>
+  <exec_depend>world_model_runtime</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>lifecycle_msgs</exec_depend>

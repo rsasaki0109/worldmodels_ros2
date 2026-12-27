@@ -47,6 +47,7 @@ public:
   int horizon() const {return horizon_;}
   int rows() const {return rows_;}
   int cols() const {return cols_;}
+  int ego_dim() const {return ego_dim_;}
   int feature_channels() const {return static_cast<int>(ch_mu_.size());}
   double resolution() const {return resolution_;}
   std::array<double, 2> origin() const {return origin_;}

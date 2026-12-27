@@ -36,6 +36,9 @@ FeatureMap PixelEncoder::encode(const ImageView & image)
         static_cast<int>((static_cast<std::int64_t>(i) + 1) * n / size_)};
     };
 
+  const bool gray = image.channels == 1;
+  const int source[3] = {gray || !image.bgr ? 0 : 2, gray ? 0 : 1, gray || image.bgr ? 0 : 2};
+
   FeatureMap out{size_, size_, 3, std::vector<float>(static_cast<std::size_t>(size_) * size_ * 3)};
   float * y = out.data.data();
   for (int r = 0; r < size_; ++r) {
@@ -48,7 +51,7 @@ FeatureMap PixelEncoder::encode(const ImageView & image)
           static_cast<std::size_t>(c0) * image.channels;
         for (int j = c0; j < c1; ++j, px += image.channels) {
           for (int k = 0; k < 3; ++k) {
-            sum[k] += px[image.channels == 1 ? 0 : k];
+            sum[k] += px[source[k]];
           }
         }
       }

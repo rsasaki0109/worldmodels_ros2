@@ -63,7 +63,7 @@ void run_case(const std::string & stem)
   std::vector<world_model::OccupancyHead::Lifted> lifted;
   for (std::size_t t = 0; t < n; ++t) {
     const world_model::ImageView image{frames.data() + t * frame_n, static_cast<int>(shape[1]),
-      static_cast<int>(shape[2]), channels, 0};
+      static_cast<int>(shape[2]), channels, 0, false};
     const std::vector<float> ego(egos.begin() + t * ego_n, egos.begin() + (t + 1) * ego_n);
 
     const auto map = encoder.encode(image);
@@ -137,6 +137,26 @@ void run_damaged(const std::string & stem, const fs::path & dir)
   fs::remove(path);
 }
 
+// The same picture as padded BGRA must give the same features as packed RGB.
+void run_layouts()
+{
+  const int h = 37, w = 50;
+  const std::size_t stride = w * 4 + 12;
+  std::vector<std::uint8_t> rgb(h * w * 3), bgra(h * stride, 0xee);
+  for (int r = 0; r < h; ++r) {
+    for (int c = 0; c < w; ++c) {
+      for (int k = 0; k < 3; ++k) {
+        const auto v = static_cast<std::uint8_t>(r * 31 + c * 17 + k * 101);
+        rgb[(r * w + c) * 3 + k] = v;
+        bgra[r * stride + c * 4 + (2 - k)] = v;
+      }
+    }
+  }
+  world_model::PixelEncoder encoder(16);
+  check(encoder.encode({rgb.data(), h, w, 3, 0, false}).data ==
+    encoder.encode({bgra.data(), h, w, 4, stride, true}).data, "BGRA layout differs");
+}
+
 }  // namespace
 
 int main(int argc, char ** argv)
@@ -145,6 +165,7 @@ int main(int argc, char ** argv)
     std::printf("usage: test_parity FIXTURE_DIR\n");
     return 2;
   }
+  run_layouts();
   int cases = 0;
   std::string last;
   const std::string suffix = ".case.npz";

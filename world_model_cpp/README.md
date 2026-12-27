@@ -4,8 +4,8 @@ C++ inference for the camera → future occupancy path of `world_model_py`: the
 `pixels` encoder, the occupancy head and its frame history. It loads the same
 `.npz` heads and needs only zlib: no Python, PyTorch or ROS at run time.
 
-It is a library. The ROS 2 node that publishes `FutureOccupancy` is still the
-Python `runtime_node`.
+It is a library. The ROS 2 node built on it is
+[`world_model_runtime`](../world_model_runtime/README.md).
 
 ```cpp
 #include "world_model_cpp/predictor.hpp"
@@ -15,7 +15,7 @@ world_model::OccupancyPredictor predictor(
   world_model::OccupancyHead::load("occupancy_head_pixels.npz"));
 
 // once per frame -> (horizon, rows, cols) OccupancyGrid values, -1 = unknown
-auto grids = predictor.predict({rgb, height, width, 3}, {linear_x, angular_z});
+auto grids = predictor.predict({rgb, height, width, 3, 0, false}, {linear_x, angular_z});
 ```
 
 Heads trained on `ijepa` / `vjepa2` load too, but no JEPA backbone is included.

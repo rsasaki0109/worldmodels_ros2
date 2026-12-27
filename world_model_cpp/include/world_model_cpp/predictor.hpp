@@ -21,6 +21,7 @@ struct ImageView
   int width = 0;
   int channels = 3;                            // 1, or >= 3 (extra ones are ignored)
   std::size_t row_bytes = 0;                   // 0: rows are contiguous
+  bool bgr = false;                            // colour order of the first three channels
 };
 
 /// Anything that turns a frame into spatial features. Implement this to run a
