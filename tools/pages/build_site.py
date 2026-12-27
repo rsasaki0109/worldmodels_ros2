@@ -41,7 +41,7 @@ def build_index(gifs: list) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>world_model_ros2 — the ROS 2 layer for World Models</title>
+<title>worldmodels_ros2 — the ROS 2 layer for World Models</title>
 <style>
  :root{{color-scheme:dark}}
  body{{font-family:system-ui,sans-serif;margin:0;background:#15151a;color:#e9e9ee}}
@@ -60,7 +60,7 @@ def build_index(gifs: list) -> str:
  @media(max-width:720px){{.grid{{grid-template-columns:1fr}}}}
  footer{{color:#6f6f7a;margin-top:2rem;font-size:.9rem}}
 </style></head><body><div class="wrap">
-<h1>world_model_ros2</h1>
+<h1>worldmodels_ros2</h1>
 <p class="tag">Run existing World Models from ROS 2 — runtime, adapters,
 benchmark, visualization. <em>The ROS 2 layer for World Models, not another
 foundation model.</em></p>

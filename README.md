@@ -1,16 +1,21 @@
-# world_model_ros2
+# worldmodels_ros2
 
 [![ci](https://github.com/rsasaki0109/worldmodels_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/rsasaki0109/worldmodels_ros2/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![ROS 2](https://img.shields.io/badge/ROS%202-Jazzy-22314E.svg)](https://docs.ros.org/en/jazzy/)
 [![benchmark](https://img.shields.io/badge/benchmark-live-3b82f6.svg)](https://rsasaki0109.github.io/worldmodels_ros2/)
 
-**A ROS 2-native runtime, adapter hub, benchmark and visualization layer for
-using *existing* World Models in robotics and autonomous driving.**
+**Run world models — V-JEPA 2, I-JEPA, or your own — on ROS 2 and Nav2.**
 
-> Run V-JEPA2 / Cosmos / dummy world models from ROS 2. Predict future states,
-> score trajectories, visualize imagination in RViz, and export rosbag2 data to
-> robot-learning datasets.
+Camera topics or a rosbag2 go in. Typed ROS 2 messages come out: future
+occupancy for the Nav2 costmap and controllers, imagined futures for RViz and
+Foxglove, and a surprise score for anomaly monitoring. Try it with no GPU, no
+robot and no dataset:
+
+```bash
+colcon build && source install/setup.bash
+ros2 launch world_model_viz imagination_demo.launch.py
+```
 
 ![counterfactual driving imagination: what if I steer left / straight / right, on real public data](docs/counterfactual.gif)
 
@@ -24,14 +29,19 @@ diverge by action. Learning-free episodic planning — see
 
 ## Highlights
 
-- **Two real model backends, one contract** — I-JEPA (image) and V-JEPA 2
-  (video), both GPU-verified, swap by name (`load_model("vjepa2")`).
-- **Local ⟷ remote split** — run heavy models (Cosmos/DreamZero) on a GPU box
-  over a shared JSON wire; ROS 2 clients are unchanged.
-- **Compiled Nav2 costmap layer** — predicted occupancy flows straight into the
-  Nav2 costmap (real `nav2_costmap_2d::Layer`, not a mock).
-- **Compiled Nav2 DWB critic** — score DWB rollouts against the same predicted
-  occupancy (`world_model_dwb_critics`).
+- **JEPA on ROS 2** — I-JEPA (image) and V-JEPA 2 (video) run behind one
+  adapter contract, both GPU-verified; swap them by name (`adapter:=vjepa2`).
+- **Into Nav2** — predicted occupancy feeds a compiled costmap layer, a DWB
+  critic and an MPPI critic. Evaluated
+  [closed-loop in Gazebo](#closed-loop-in-gazebo-does-it-help-nav2), including
+  what it does not improve yet.
+- **Train on your own rosbag** — camera + LiDAR recordings become an occupancy
+  head, [with no annotation](#your-own-robot-train-from-a-rosbag).
+- **C++ inference** — [`world_model_cpp`](world_model_cpp/README.md) runs the
+  occupancy head without Python or PyTorch (library; `pixels` encoder for now).
+- **Local ⟷ remote split** — host heavy models (Cosmos/DreamZero class) on a GPU
+  box over a shared JSON wire; ROS 2 clients are unchanged. The bundled server is
+  a reference host, so you bring the heavy model's adapter.
 - **rosbag2 → LeRobot** dataset export, **GPU-free** (optional `lerobot` loader
   validation test included).
 - **Counterfactual imagination & planning (learning-free)** — imagine *"what if I
@@ -48,7 +58,7 @@ diverge by action. Learning-free episodic planning — see
   <https://rsasaki0109.github.io/worldmodels_ros2/>.
 - **GPU-free CI** — adapters are pure numpy, tested with no ROS and no GPU.
 
-`world_model_ros2` is **not** another foundation model. It is the
+`worldmodels_ros2` is **not** another foundation model. It is the
 [Nav2](https://github.com/ros-navigation/navigation2)/`transformers`-style
 **boundary** that lets a ROS 2 developer call a World Model the same way every
 time — locally for light models, remotely for heavy ones — and get back typed
@@ -58,7 +68,7 @@ futures, occupancy, latents and risk.
 ROS 2 observation  (camera / lidar / map / ego_state / instruction / action)
         │
         ▼
-world_model_ros2 runtime
+worldmodels_ros2 runtime
    local adapter:  dummy, V-JEPA2, small predictor
    remote adapter: Cosmos, DreamZero, custom server
         │
