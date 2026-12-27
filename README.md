@@ -230,6 +230,7 @@ Open the counterfactual clip in [Foxglove](https://foxglove.dev/) with layout
 | `world_model_costmap` | ament_cmake (C++) | **compiled** `nav2_costmap_2d::Layer` that stamps predicted `FutureOccupancy` into the costmap |
 | `world_model_dwb_critics` | ament_cmake (C++) | **compiled** `dwb_core::TrajectoryCritic` that scores DWB rollouts against predicted occupancy |
 | `world_model_mppi_critics` | ament_cmake (C++) | **compiled** MPPI critic that scores trajectories against predicted occupancy *in time* (the point at t vs the prediction for t) |
+| `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. A library for now, not yet a ROS node ([README](world_model_cpp/README.md)) |
 | `world_model_bringup` | ament_cmake | launch files + demo config |
 
 ## Architecture

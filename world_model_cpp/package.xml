@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>world_model_cpp</name>
+  <version>0.7.1</version>
+  <description>
+    C++ inference for the camera -> future occupancy path: the occupancy head
+    and the pixels encoder of world_model_py, without Python or PyTorch.
+  </description>
+  <maintainer email="rsasaki0109@gmail.com">Ryohei Sasaki</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>cmake</buildtool_depend>
+
+  <depend>zlib</depend>
+
+  <!-- the parity test generates its expected values with world_model_py -->
+  <test_depend>python3-numpy</test_depend>
+
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>

@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`world_model_cpp`**: C++ inference for the `pixels` encoder and the occupancy
+  head, with zlib as the only dependency. It loads the same `.npz` heads. Its
+  tests compare it with `world_model_py`: probabilities agree to about 2e-6. On one
+  x86-64 thread it is 3–4× faster than numpy. No ROS node uses it yet.
 - **Train from your own rosbag** (`world_model_py.rosbag_occ`, `--data rosbag`):
   - reads ROS 1 `.bag` and rosbag2 through `rosbags`, with no ROS install;
   - builds annotation-free labels from future LiDAR scans, with LiDAR-ray ×
