@@ -50,6 +50,8 @@ install(FILES
   DESTINATION share/${PROJECT_NAME}/cmake)
 
 if(BUILD_TESTING)
+  # the interpreter on PATH (where numpy is), not the newest one on the machine
+  set(Python3_FIND_STRATEGY LOCATION)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   add_executable(test_parity test/test_parity.cpp)
   target_link_libraries(test_parity PRIVATE world_model_cpp)
