@@ -886,10 +886,31 @@ python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts
     --out gz_eval.json --ros-args -p use_sim_time:=true
 ```
 
-Making this loop run turned up two bugs in the `WorldModelLayer`, both fixed:
+**The C++ node in the same loop.** `wm_runtime:=cpp` (`gz_nav_eval.py --runtime
+cpp`) serves the head from
+[`occupancy_node`](world_model_runtime/README.md) instead of `runtime_node` +
+`bag_relay`. Same head, same seeds, all-`LETHAL` layer, on a 4-core 2.1 GHz Xeon:
+
+| runtime | Gazebo speed | seeds | success | contacts | time to goal | predictions | prediction age (median, sim time) |
+|---|---|---|---|---|---|---|---|
+| Python | 0.3× | 6 | 6/6 | 7 | 47.0 s | 5.0 Hz | 0.108 s |
+| **C++** | 0.3× | 6 | 6/6 | 8 | 48.8 s | 5.0 Hz | **0.008 s** |
+| Python | 1× (real time) | 3 | 3/3 | 5 | 50.2 s | 2.9 Hz | 0.46 s |
+| **C++** | 1× (real time) | 3 | 3/3 | 4 | 49.5 s | **5.0 Hz** | **0.03 s** |
+
+The C++ node keeps the head's 5 Hz in real time, where the Python nodes drop
+40% of the frames. At 0.3× speed it used 4% of one core and 49 MB, against 56%
+and 194 MB. It does not change how well the robot avoids people: the prediction
+is the same, and these few seeds show no difference in contacts. (This head was
+retrained with 10 epochs, IoU 0.44, so do not compare with the tables above.)
+
+Making this loop run turned up three bugs in the `WorldModelLayer`, all fixed:
 
 - it ignored the grids' frame;
-- on a costmap finer than the grid, it marked only each cell's centre.
+- on a costmap finer than the grid, it marked only each cell's centre;
+- after a costmap clear (a Nav2 recovery) it never reported itself current
+  again, so every later plan failed. The tables above the C++ comparison predate
+  this fix, so a run that needed a recovery could not finish.
 
 `integration_occupancy_nav2.py` now checks the TF path too.
 
