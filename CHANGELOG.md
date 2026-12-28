@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-28
+
+Future occupancy from a trained head, a C++ runtime for it, and a closed-loop
+Nav2 evaluation in Gazebo. Additions are backward compatible.
+
 ### Added
 - **`world_model_cpp`**: C++ inference for the `pixels` encoder and the occupancy
   head, with zlib as the only dependency. It loads the same `.npz` heads. Its
