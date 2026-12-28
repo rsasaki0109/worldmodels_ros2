@@ -90,6 +90,7 @@ def generate_launch_description():
                             os.path.join(gz_dir, "wm_crossing_peds.json"),
                             "--ros-args", "-p", "use_sim_time:=true",
                             "-p", ["seed:=", LaunchConfiguration("ped_seed")],
-                            "-p", ["start_topic:=", LaunchConfiguration("ped_start_topic")]], output="screen"),
+                            # quoted: rcl rejects an empty value
+                            "-p", ["start_topic:='", LaunchConfiguration("ped_start_topic"), "'"]], output="screen"),
         OpaqueFunction(function=_optional, kwargs={"share": share}),
     ])

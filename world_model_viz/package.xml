@@ -4,7 +4,7 @@
   <name>world_model_viz</name>
   <version>0.6.0</version>
   <description>
-    RViz/Foxglove visualization for world_model_ros2: turns imagined futures
+    RViz/Foxglove visualization for worldmodels_ros2: turns imagined futures
     (future occupancy, risk) into MarkerArrays.
   </description>
   <maintainer email="rsasaki0109@gmail.com">Ryohei Sasaki</maintainer>

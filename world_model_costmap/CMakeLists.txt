@@ -40,6 +40,14 @@ install(TARGETS world_model_layer
   RUNTIME DESTINATION bin)
 install(DIRECTORY include/ DESTINATION include)
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  find_package(nav2_util REQUIRED)
+  ament_add_gtest(test_world_model_layer test/test_world_model_layer.cpp)
+  target_link_libraries(test_world_model_layer world_model_layer)
+  ament_target_dependencies(test_world_model_layer nav2_util)
+endif()
+
 ament_export_include_directories(include)
 ament_export_libraries(world_model_layer)
 ament_export_dependencies(nav2_costmap_2d pluginlib world_model_msgs)

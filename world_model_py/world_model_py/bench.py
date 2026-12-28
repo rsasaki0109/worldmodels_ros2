@@ -109,7 +109,7 @@ def render_html(result: BenchResult) -> str:
     rows += _row("platform", platform.platform())
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>world_model_ros2 bench: {html.escape(result.adapter)}</title>
+<title>worldmodels_ros2 bench: {html.escape(result.adapter)}</title>
 <style>
  body{{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}}
  h1{{font-size:1.3rem}} .tag{{color:#666}}
@@ -117,7 +117,7 @@ def render_html(result: BenchResult) -> str:
  th,td{{border:1px solid #ddd;padding:.4rem .8rem;text-align:left}}
  th{{background:#f5f5f5}}
 </style></head><body>
-<h1>world_model_ros2 &middot; adapter benchmark</h1>
+<h1>worldmodels_ros2 &middot; adapter benchmark</h1>
 <p class="tag">Evidence, not vibes. Latency / throughput / VRAM for the
 <code>{html.escape(result.adapter)}</code> adapter.</p>
 <table>{rows}</table>
@@ -158,7 +158,7 @@ def render_comparison_html(results: list, title: str = "adapter comparison") -> 
 
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>world_model_ros2 &middot; {html.escape(title)}</title>
+<title>worldmodels_ros2 &middot; {html.escape(title)}</title>
 <style>
  body{{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}}
  h1{{font-size:1.3rem}} .tag{{color:#666}}
@@ -168,7 +168,7 @@ def render_comparison_html(results: list, title: str = "adapter comparison") -> 
  .bar{{background:#eee;width:160px;height:12px;border-radius:6px;overflow:hidden}}
  .fill{{background:#3b82f6;height:100%}}
 </style></head><body>
-<h1>world_model_ros2 &middot; {html.escape(title)}</h1>
+<h1>worldmodels_ros2 &middot; {html.escape(title)}</h1>
 <p class="tag">Evidence, not vibes. Latency / throughput / VRAM across adapters
 (bar = p95 latency, relative).</p>
 <table><tr>{head}<th>p95</th></tr>{rows}</table>

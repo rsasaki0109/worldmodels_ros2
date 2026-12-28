@@ -1,7 +1,7 @@
 # Example external World Model adapter
 
 A tiny, **separate** pip package that adds a World Model backend to
-`world_model_ros2` **without editing the main repo** — the entry-point hub in
+`worldmodels_ros2` **without editing the main repo** — the entry-point hub in
 action. The adapter (`example`) encodes each frame as an RGB colour histogram
 and reports surprise as the histogram change (a GPU-free appearance-novelty
 signal). Copy this layout to ship your own model.

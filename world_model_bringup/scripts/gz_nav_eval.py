@@ -199,7 +199,8 @@ def run_episode(node, cond, seed, a, logdir):
             # after Nav2 is up: a model loading next to the lifecycle bringup
             # can starve its service calls
             procs.append(_launch(["gz_nav.launch.py", "nav:=false", "world_model:=true", f"head:={a.head}",
-                                  f"model_id:={a.model_id}", f"min_period:={a.min_period}"], log))
+                                  f"model_id:={a.model_id}", f"min_period:={a.min_period}",
+                                  f"wm_runtime:={a.runtime}"], log))
             node.occ = 0
             if not node.spin_until(lambda: node.occ >= 3, 120):
                 return {**res, "error": "no future_occupancy from the world model"}
@@ -278,6 +279,8 @@ def main() -> int:
     ap.add_argument("--conditions", default="baseline,wm")
     ap.add_argument("--head", default="")
     ap.add_argument("--model-id", default="pixels")
+    ap.add_argument("--runtime", default="python", choices=["python", "cpp"],
+                    help="which node serves the head (use one --out file per runtime)")
     ap.add_argument("--min-period", type=float, default=0.2)
     ap.add_argument("--goal", type=lambda s: tuple(float(v) for v in s.split(",")), default=(21.0, 0.0))
     ap.add_argument("--timeout", type=float, default=120.0, help="sim seconds per episode")

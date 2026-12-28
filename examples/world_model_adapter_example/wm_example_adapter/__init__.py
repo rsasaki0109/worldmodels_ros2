@@ -1,4 +1,4 @@
-"""Example external World Model adapter for world_model_ros2.
+"""Example external World Model adapter for worldmodels_ros2.
 
 A GPU-free, numpy-only backend that demonstrates how an *outside* package adds a
 World Model: it encodes each camera frame as a normalized RGB colour histogram
@@ -7,7 +7,7 @@ histograms — a cheap appearance-change / novelty signal.
 
 It is wired in via a package entry point (see pyproject.toml), so installing
 this package makes ``load_model("example")`` and ``world-model list`` work with
-no changes to world_model_ros2 itself.
+no changes to worldmodels_ros2 itself.
 """
 from __future__ import annotations
 

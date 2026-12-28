@@ -84,7 +84,17 @@ def _setup(context):
                  name="lifecycle_manager_navigation", output="screen",
                  parameters=[sim, {"autostart": True, "node_names": NAV_NODES}])]),
     ]
-    if world_model and wm_nodes:
+    runtime = arg("wm_runtime")
+    if runtime not in ("python", "cpp"):
+        raise ValueError(f"wm_runtime must be python or cpp, got '{runtime}'")
+    if world_model and wm_nodes and runtime == "cpp":
+        nodes.append(Node(
+            package="world_model_runtime", executable="occupancy_node", output="screen",
+            remappings=[("image", "/camera/image_raw"), ("cmd_vel", "/cmd_vel")],
+            parameters=[sim, {"model_id": arg("model_id"), "occupancy_head": arg("head"),
+                              "occupancy_frame": "base_link", "horizon": 4,
+                              "min_period": float(arg("min_period"))}]))
+    elif world_model and wm_nodes:
         nodes += [
             # one BLAS thread: spinning BLAS workers on every core starve Nav2
             Node(package="world_model_py", executable="runtime_node", output="screen",
@@ -114,7 +124,9 @@ def generate_launch_description():
         # once Nav2 is active (nav:=false wm_nodes:=true)
         DeclareLaunchArgument("nav", default_value="true", description="start Nav2"),
         DeclareLaunchArgument("wm_nodes", default_value="true",
-                              description="with world_model: start runtime_node + bag_relay"),
+                              description="with world_model: start the world model node(s)"),
+        DeclareLaunchArgument("wm_runtime", default_value="python",
+                              description="python (runtime_node + bag_relay) | cpp (occupancy_node; pixels heads)"),
         DeclareLaunchArgument("wm_mode", default_value="graded",
                               description="how the prediction reaches Nav2: graded | lethal (WorldModelLayer "
                                           "in the costmaps) | critic (time-indexed MPPI critic)"),

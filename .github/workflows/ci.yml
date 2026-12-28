@@ -27,6 +27,11 @@ jobs:
           test/test_wire.py test/test_remote_server.py test/test_planning.py
           test/test_play.py test/test_dynamics.py test/test_decoder.py
           test/test_occupancy.py test/test_occupancy_labels.py test/test_rosbag_occ.py -q
+      - name: Build world_model_cpp and check it against the Python head (no ROS)
+        run: |
+          cmake -S world_model_cpp -B build/world_model_cpp
+          cmake --build build/world_model_cpp -j
+          ctest --test-dir build/world_model_cpp --output-on-failure
 
   # Full ROS 2 Jazzy build + colcon test inside the official container.
   colcon:
@@ -57,5 +62,5 @@ jobs:
         run: |
           source /opt/ros/jazzy/setup.bash
           source install/setup.bash
-          colcon test --packages-select world_model_py world_model_msgs world_model_bringup world_model_viz world_model_datasets world_model_nav2 world_model_costmap world_model_dwb_critics world_model_mppi_critics
+          colcon test --packages-select world_model_py world_model_msgs world_model_bringup world_model_viz world_model_datasets world_model_nav2 world_model_costmap world_model_dwb_critics world_model_mppi_critics world_model_cpp world_model_runtime
           colcon test-result --verbose

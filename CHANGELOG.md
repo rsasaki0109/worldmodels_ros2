@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`world_model_cpp`**: C++ inference for the `pixels` encoder and the occupancy
+  head, with zlib as the only dependency. It loads the same `.npz` heads. Its
+  tests compare it with `world_model_py`: probabilities agree to about 2e-6. On one
+  x86-64 thread it is 3–4× faster than numpy.
+- **`world_model_runtime`**: `occupancy_node`, a C++ node from camera image to
+  `FutureOccupancy`. It replaces `bag_relay` + `runtime_node` for `pixels` heads,
+  on the same topic (`gz_nav.launch.py wm_runtime:=cpp`). In the Gazebo loop at
+  real time it holds 5 Hz with predictions 0.03 s old, against 2.9 Hz and 0.46 s.
 - **Train from your own rosbag** (`world_model_py.rosbag_occ`, `--data rosbag`):
   - reads ROS 1 `.bag` and rosbag2 through `rosbags`, with no ROS install;
   - builds annotation-free labels from future LiDAR scans, with LiDAR-ray ×
@@ -83,6 +91,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   match the offline head and the costmap to equal their union.
 
 ### Fixed
+- `WorldModelLayer` reports itself current again after a reset. Before, the first
+  costmap clear by a Nav2 recovery made all later plans fail with "Costmap timed
+  out waiting for update".
+- `gz_crossing.launch.py` without `ped_start_topic`: the pedestrian node died at
+  startup, so recorded training bags had no moving pedestrians.
 - `WorldModelLayer` ignored the grids' frame (they were stamped into the
   costmap as if already in its global frame), and on a costmap finer than the
   grid it marked only each cell's centre. It now transforms grids through TF

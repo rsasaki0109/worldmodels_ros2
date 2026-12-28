@@ -1,4 +1,4 @@
-# Contributing to world_model_ros2
+# Contributing to worldmodels_ros2
 
 Thanks for your interest! This project is the **ROS 2 layer for World Models** —
 a runtime, adapter hub, benchmark, and visualization for *using* existing models,
