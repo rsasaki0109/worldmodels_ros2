@@ -7,16 +7,6 @@
 
 **Run world models — V-JEPA 2, I-JEPA, or your own — on ROS 2 and Nav2.**
 
-Camera topics or a rosbag2 go in. Typed ROS 2 messages come out: future
-occupancy for the Nav2 costmap and controllers, imagined futures for RViz and
-Foxglove, and a surprise score for anomaly monitoring. Try it with no GPU, no
-robot and no dataset:
-
-```bash
-colcon build && source install/setup.bash
-ros2 launch world_model_viz imagination_demo.launch.py
-```
-
 ![A car drives through real streets; coloured boxes mark where its camera predicts obstacles over the next 2 seconds](docs/occupancy_hero.webp)
 
 <sub>**One camera in, the next 2 seconds of occupancy out.** A LeJEPA encoder and a
@@ -27,6 +17,16 @@ here](#real-data-nuscenes-labels-from-lidar--boxes). The
 [C++ node](world_model_runtime/README.md) serves the same kind of head to Nav2.
 Images: [nuScenes](https://www.nuscenes.org/) © Motional; this video is
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not Apache-2.0.</sub>
+
+Camera topics or a rosbag2 go in. Typed ROS 2 messages come out: future
+occupancy for the Nav2 costmap and controllers, imagined futures for RViz and
+Foxglove, and a surprise score for anomaly monitoring. Try it with no GPU, no
+robot and no dataset:
+
+```bash
+colcon build && source install/setup.bash
+ros2 launch world_model_viz imagination_demo.launch.py
+```
 
 ## Highlights
 
