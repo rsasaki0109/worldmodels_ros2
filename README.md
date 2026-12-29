@@ -17,15 +17,16 @@ colcon build && source install/setup.bash
 ros2 launch world_model_viz imagination_demo.launch.py
 ```
 
-![counterfactual driving imagination: what if I steer left / straight / right, on real public data](docs/counterfactual.gif)
+![A car drives through real streets; coloured boxes mark where its camera predicts obstacles over the next 2 seconds](docs/occupancy_hero.webp)
 
-<sub>**Imagine the consequences of an action.** From a single current frame, the
-World Model imagines a *different future for each action* — *"what if I steer
-left / straight / right?"* — on real public **L2D** driving video, with **zero
-dynamics training**. A frozen JEPA encoder + an action-conditioned **retrieval
-dynamics** rolled out per counterfactual steering; the branches genuinely
-diverge by action. Learning-free episodic planning — see
-[below](#counterfactual-imagination--planning-learning-free).</sub>
+<sub>**One camera in, the next 2 seconds of occupancy out.** A LeJEPA encoder and a
+small trained head, on nuScenes scenes they were not trained on. The predictions
+are drawn unsmoothed, on clips picked to look good. It misses small things such as
+cones and people, so do not rely on it alone; [the numbers are
+here](#real-data-nuscenes-labels-from-lidar--boxes). The
+[C++ node](world_model_runtime/README.md) serves the same kind of head to Nav2.
+Images: [nuScenes](https://www.nuscenes.org/) © Motional; this video is
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not Apache-2.0.</sub>
 
 ## Highlights
 
@@ -1035,4 +1036,6 @@ point — see the runnable
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE). Exception: `docs/occupancy_hero.webp` contains
+[nuScenes](https://www.nuscenes.org/) images and is licensed
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial).
