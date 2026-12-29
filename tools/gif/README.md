@@ -9,6 +9,7 @@ Playwright screenshots (system Chrome) → ffmpeg palette GIF.
 | `docs/imagination.gif` | `dummy` adapter `FutureOccupancy` + `RiskScore` | no |
 | `docs/nav2_scoring.gif` | `path_to_action` + `dummy.score_trajectory` over a path fan | no |
 | `docs/ijepa_surprise.gif` | **real I-JEPA ViT-H/14** per-frame surprise | yes |
+| `docs/occupancy_hero.webp` | **LeJEPA + trained head** on held-out nuScenes scenes; made by `render_occupancy.py`, see its header. nuScenes images: CC BY-NC-SA 4.0 | no |
 
 ## Setup
 
