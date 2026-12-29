@@ -921,6 +921,24 @@ and 194 MB. It does not change how well the robot avoids people: the prediction
 is the same, and these few seeds show no difference in contacts. (This head was
 retrained with 10 epochs, IoU 0.44, so do not compare with the tables above.)
 
+**LeJEPA in the same loop.** The C++ node with the real LeJEPA weights
+(`model_id:=….gguf`, 4 encoder threads) against `pixels`, run back to back on the
+same machine. Both heads were trained on the same bags with 10 epochs:
+
+| encoder | IoU on held-out bag segments | Gazebo speed | seeds | success | contacts | time to goal | predictions | prediction age (median, sim time) |
+|---|---|---|---|---|---|---|---|---|
+| LeJEPA | 0.40 | 0.3× | 6 | 6/6 | 8 | 48.2 s | 5.0 Hz | 0.04 s |
+| `pixels` | 0.44 | 0.3× | 6 | 6/6 | 8 | 47.5 s | 5.0 Hz | 0.008 s |
+| LeJEPA | 0.40 | 1× (real time) | 3 | 3/3 | 4 | 52.4 s | 4.0–4.8 Hz | 0.21–0.29 s |
+| `pixels` | 0.44 | 1× (real time) | 3 | 3/3 | 4 | 58.3 s | 5.0 Hz | 0.04 s |
+
+It runs reliably, but as with I-JEPA it does not help on Gazebo's flat-shaded
+images, and with Gazebo and Nav2 on the same 4 cores it falls slightly short of
+5 Hz. Contacts are the same, and too few to show a small difference. Use `pixels`
+in simulation or when the CPU is busy. On real camera images LeJEPA is the one to
+try, as it won on [nuScenes](#real-data-nuscenes-labels-from-lidar--boxes): compare
+both on your own data.
+
 Making this loop run turned up three bugs in the `WorldModelLayer`, all fixed:
 
 - it ignored the grids' frame;

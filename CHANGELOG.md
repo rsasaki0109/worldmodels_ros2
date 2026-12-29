@@ -16,6 +16,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`pip install cpp-jepa`, no torch), and `train_occupancy_head.py --encoder
   lejepa` to train heads for it. On 11 held-out nuScenes scenes LeJEPA beats
   `pixels`: agents IoU 0.14 vs 0.11, average precision 0.52 vs 0.45.
+  In the Gazebo loop it does not (IoU 0.40 vs 0.44, same number of contacts).
 - `occupancy_node` checks at startup that the head fits the encoder.
 
 ## [0.7.2] - 2026-12-28
