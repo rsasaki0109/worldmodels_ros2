@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-29
+
+LeJEPA in the C++ runtime. Additions are backward compatible, and the default
+build is unchanged.
+
 ### Added
 - **JEPA encoders in C++**: `world_model_cpp` built with
   `-DWORLD_MODEL_CPP_JEPA=ON` runs a JEPA image backbone through jepa.cpp
@@ -18,6 +23,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `pixels`: agents IoU 0.14 vs 0.11, average precision 0.52 vs 0.45.
   In the Gazebo loop it does not (IoU 0.40 vs 0.44, same number of contacts).
 - `occupancy_node` checks at startup that the head fits the encoder.
+- `tools/gif/render_occupancy.py` renders a head's predictions on nuScenes, as in
+  the README's new opening animation.
 
 ## [0.7.2] - 2026-12-28
 
