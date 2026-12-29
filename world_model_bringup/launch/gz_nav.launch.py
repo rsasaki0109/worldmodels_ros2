@@ -117,7 +117,7 @@ def generate_launch_description():
         DeclareLaunchArgument("world_model", default_value="false"),
         DeclareLaunchArgument("head", default_value="", description="trained OccupancyHead .npz"),
         DeclareLaunchArgument("model_id", default_value="pixels",
-                              description="encoder the head was trained on: pixels | an HF I-JEPA id"),
+                              description="encoder the head was trained on: pixels | an HF I-JEPA id | a jepa.cpp .gguf file"),
         DeclareLaunchArgument("min_period", default_value="0.2",
                               description="camera frame spacing the head was trained at (s)"),
         # split bringup (gz_nav_eval.py): Nav2 first, the world model nodes
@@ -126,7 +126,7 @@ def generate_launch_description():
         DeclareLaunchArgument("wm_nodes", default_value="true",
                               description="with world_model: start the world model node(s)"),
         DeclareLaunchArgument("wm_runtime", default_value="python",
-                              description="python (runtime_node + bag_relay) | cpp (occupancy_node; pixels heads)"),
+                              description="python (runtime_node + bag_relay) | cpp (occupancy_node; pixels | .gguf)"),
         DeclareLaunchArgument("wm_mode", default_value="graded",
                               description="how the prediction reaches Nav2: graded | lethal (WorldModelLayer "
                                           "in the costmaps) | critic (time-indexed MPPI critic)"),

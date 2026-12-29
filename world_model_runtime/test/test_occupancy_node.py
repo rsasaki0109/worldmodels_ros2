@@ -35,11 +35,23 @@ def image(frame, t, encoding="rgb8", pad=0):
     return msg
 
 
-@pytest.fixture
-def setup(tmp_path):
+# JEPA needs a world_model_cpp built with -DWORLD_MODEL_CPP_JEPA=ON and `pip install cpp-jepa`
+jepa = pytest.param("jepa", marks=pytest.mark.skipif(
+    not os.environ.get("WORLD_MODEL_TEST_JEPA"), reason="WORLD_MODEL_TEST_JEPA is not set"))
+
+
+@pytest.fixture(params=["pixels", jepa])
+def setup(request, tmp_path):
     rng = np.random.default_rng(3)
+    model_id, encoder = "pixels", fx.PixelEncoder(64)
+    if request.param == "jepa":
+        model_id = str(tmp_path / "tiny.gguf")
+        fx.write_tiny_vit(model_id, rng)
+        encoder = fx.JepaCppEncoder(model_id)
+    features = encoder.embed_map(np.zeros(SHAPE, np.uint8)).shape[-1]
     head = fx.random_head(rng, grid=(16, 20), channels=3, hidden=16, dilations=(1,),
-                          prev_offsets=(1, 2), ego_dim=2, horizon=6, image_hw=SHAPE[:2])
+                          prev_offsets=(1, 2), ego_dim=2, horizon=6, image_hw=SHAPE[:2],
+                          features=features)
     path = str(tmp_path / "head.npz")
     head.save(path)
     rclpy.init()
@@ -48,7 +60,7 @@ def setup(tmp_path):
     node.create_subscription(FutureOccupancy, "/world_model_runtime/future_occupancy", got.append, 10)
     pub = node.create_publisher(Image, "/image", 10)
     cmd = node.create_publisher(Twist, "/cmd_vel", 10)
-    proc = subprocess.Popen([NODE, "--ros-args", "-p", f"occupancy_head:={path}",
+    proc = subprocess.Popen([NODE, "--ros-args", "-p", f"occupancy_head:={path}", "-p", f"model_id:={model_id}",
                              "-p", "min_period:=0.2", "-p", "horizon:=4"])
 
     def wait(cond, timeout=20.0):
@@ -60,7 +72,7 @@ def setup(tmp_path):
     assert wait(lambda: pub.get_subscription_count() and cmd.get_subscription_count()
                 and node.count_publishers("/world_model_runtime/future_occupancy"))
     wait(lambda: False, 0.5)
-    yield fx.OccupancyHead.load(path), rng, pub, cmd, got, wait
+    yield fx.OccupancyHead.load(path), encoder, rng, pub, cmd, got, wait
     proc.terminate()
     proc.wait(10)
     node.destroy_node()
@@ -68,8 +80,8 @@ def setup(tmp_path):
 
 
 def test_matches_python_and_keeps_the_frame_spacing(setup):
-    head, rng, pub, cmd, got, wait = setup
-    adapter = fx.IJepaAdapter(fx.PixelEncoder(64), occupancy_head=head)
+    head, encoder, rng, pub, cmd, got, wait = setup
+    adapter = fx.IJepaAdapter(encoder, occupancy_head=head)
     frames = fx.frames_like(rng, 5, SHAPE)
     twist = Twist()
     twist.linear.x, twist.angular.z = 0.6, -0.3
@@ -122,3 +134,17 @@ def test_refuses_a_missing_head():
                        capture_output=True, text=True, timeout=30)
     assert r.returncode != 0
     assert "nonexistent" in r.stderr
+
+
+def test_refuses_an_encoder_the_head_was_not_trained_on(tmp_path):
+    path = str(tmp_path / "head.npz")
+    fx.random_head(np.random.default_rng(0), grid=(8, 8), channels=3, hidden=8, dilations=(1,),
+                   prev_offsets=(1,), ego_dim=2, horizon=2, image_hw=SHAPE[:2],
+                   features=16).save(path)
+    for model_id, message in (("pixels", "not trained on this encoder"),
+                              ("/nonexistent.gguf", "jepa"), ("ijepa", "runtime_node")):
+        r = subprocess.run([NODE, "--ros-args", "-p", f"occupancy_head:={path}",
+                            "-p", f"model_id:={model_id}"],
+                           capture_output=True, text=True, timeout=30)
+        assert r.returncode != 0
+        assert message in r.stderr.lower()

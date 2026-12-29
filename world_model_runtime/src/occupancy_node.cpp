@@ -1,7 +1,7 @@
 // Camera image (+ velocity command) -> FutureOccupancy, in one node.
 //
 // Does the work of world_model_py's bag_relay + runtime_node for an occupancy
-// head on the `pixels` encoder, and publishes on the same topic.
+// head on the `pixels` encoder or a JEPA (jepa.cpp), and publishes on the same topic.
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -36,10 +36,22 @@ int pixel_map_size(const std::string & model_id)
     digits.find_first_not_of("0123456789") != std::string::npos)
   {
     throw std::invalid_argument(
-            "model_id '" + model_id + "': only pixels and pixels-N run in C++; use "
-            "world_model_py's runtime_node for other encoders");
+            "model_id '" + model_id + "': only pixels, pixels-N and jepa.cpp .gguf files run "
+            "in C++; use world_model_py's runtime_node for other encoders");
   }
   return std::stoi(digits);
+}
+
+// a pixels id as above, or the path of a jepa.cpp weights file
+std::unique_ptr<world_model::Encoder> make_encoder(const std::string & model_id, int threads)
+{
+  const std::string suffix = ".gguf";
+  if (model_id.size() > suffix.size() &&
+    model_id.compare(model_id.size() - suffix.size(), suffix.size(), suffix) == 0)
+  {
+    return world_model::make_jepa_encoder(model_id, threads);
+  }
+  return std::make_unique<world_model::PixelEncoder>(pixel_map_size(model_id));
 }
 
 std::optional<world_model::ImageView> view(const sensor_msgs::msg::Image & msg)
@@ -72,6 +84,8 @@ public:
   {
     const auto head_path = declare_parameter<std::string>("occupancy_head", "");
     const auto model_id = declare_parameter<std::string>("model_id", "pixels");
+    // CPU threads for a JEPA encoder, 0 = all cores (pixels and the head use one)
+    const auto threads = declare_parameter<int>("encoder_threads", 4);
     frame_ = declare_parameter<std::string>("occupancy_frame", "base_link");
     // steps to publish; 0 = all the head predicts
     const auto horizon = declare_parameter<int>("horizon", 0);
@@ -86,12 +100,19 @@ public:
     if (head.ego_dim() > 2) {
       throw std::invalid_argument("the head needs more than [linear.x, angular.z] as ego input");
     }
-    if (head.feature_channels() != 3) {
-      throw std::invalid_argument("the head was not trained on the pixels encoder");
+    auto encoder = make_encoder(model_id, static_cast<int>(threads));
+    // Encoding a blank image finds a mismatch now rather than at the first frame.
+    const std::vector<std::uint8_t> blank(64 * 64 * 3);
+    const int channels = encoder->encode({blank.data(), 64, 64, 3, 0, false}).channels;
+    if (head.feature_channels() != channels) {
+      throw std::invalid_argument(
+              "the head was not trained on this encoder: it expects " +
+              std::to_string(head.feature_channels()) + " feature channels, '" + model_id +
+              "' gives " + std::to_string(channels));
     }
     steps_ = horizon > 0 ? std::min(static_cast<int>(horizon), head.horizon()) : head.horizon();
     predictor_ = std::make_unique<world_model::OccupancyPredictor>(
-      std::make_unique<world_model::PixelEncoder>(pixel_map_size(model_id)), std::move(head));
+      std::move(encoder), std::move(head));
 
     pub_ = create_publisher<world_model_msgs::msg::FutureOccupancy>("~/future_occupancy", 10);
     // Depth 1: always predict from the freshest frame. Best effort also matches

@@ -38,8 +38,8 @@ diverge by action. Learning-free episodic planning — see
 - **Train on your own rosbag** — camera + LiDAR recordings become an occupancy
   head, [with no annotation](#your-own-robot-train-from-a-rosbag).
 - **C++ runtime** — one [`occupancy_node`](world_model_runtime/README.md) takes
-  camera images to Nav2-ready occupancy without Python or PyTorch (`pixels`
-  encoder for now; JEPA encoders run in the Python runtime).
+  camera images to Nav2-ready occupancy without Python or PyTorch, with the
+  `pixels` encoder or a JEPA (LeJEPA through [jepa.cpp](https://github.com/aselimc/jepa.cpp)).
 - **Local ⟷ remote split** — host heavy models (Cosmos/DreamZero class) on a GPU
   box over a shared JSON wire; ROS 2 clients are unchanged. The bundled server is
   a reference host, so you bring the heavy model's adapter.
@@ -241,8 +241,8 @@ Open the counterfactual clip in [Foxglove](https://foxglove.dev/) with layout
 | `world_model_costmap` | ament_cmake (C++) | **compiled** `nav2_costmap_2d::Layer` that stamps predicted `FutureOccupancy` into the costmap |
 | `world_model_dwb_critics` | ament_cmake (C++) | **compiled** `dwb_core::TrajectoryCritic` that scores DWB rollouts against predicted occupancy |
 | `world_model_mppi_critics` | ament_cmake (C++) | **compiled** MPPI critic that scores trajectories against predicted occupancy *in time* (the point at t vs the prediction for t) |
-| `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. ROS-free library ([README](world_model_cpp/README.md)) |
-| `world_model_runtime` | ament_cmake (C++) | `occupancy_node`: camera image → `FutureOccupancy` on `world_model_cpp`; drop-in for `bag_relay` + `runtime_node` with `pixels` heads ([README](world_model_runtime/README.md)) |
+| `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` or LeJEPA encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. ROS-free library ([README](world_model_cpp/README.md)) |
+| `world_model_runtime` | ament_cmake (C++) | `occupancy_node`: camera image → `FutureOccupancy` on `world_model_cpp`; drop-in for `bag_relay` + `runtime_node` with `pixels` or LeJEPA heads ([README](world_model_runtime/README.md)) |
 | `world_model_bringup` | ament_cmake | launch files + demo config |
 
 ## Architecture
@@ -707,6 +707,23 @@ throughout: +10 % overall and +28 % on agents. Heads now localise large
 parked or stopped vehicles. There is still a wide gap to `persist-gt`, which
 reads the labels: monocular range to small or distant agents is the limit at
 this data scale.
+
+**A JEPA that runs on a CPU.** LeJEPA ViT-S/16 (44 MB) is small enough for the
+[C++ node](world_model_cpp/README.md#jepa-encoders): about 105 ms per frame,
+head included, on 4 Xeon threads. On the same 85 scenes and split it beats
+`pixels` on the 11 held-out scenes (mean of 3 training seeds; frame sampling and
+training precision differ from the table above, so compare only within this one):
+
+| method | pooled IoU | **agents only** | average precision (scene mean) |
+|---|---|---|---|
+| `prior` | 0.23 | 0.06 | – |
+| head on `pixels` | 0.34 | 0.11 | 0.45 |
+| **head on LeJEPA** | **0.38** | **0.14** | **0.52** |
+
+The average precision gain is clear (10 of 11 scenes, sign-flip p = 0.003). The
+agents gain is less so: LeJEPA wins 9 of 11 scenes but loses `scene-0059` badly
+(0.34 vs 0.50), and averaged per scene the two are level (0.143 vs 0.139).
+At these IoUs, do not rely on it alone to avoid people.
 
 ### Your own robot: train from a rosbag
 

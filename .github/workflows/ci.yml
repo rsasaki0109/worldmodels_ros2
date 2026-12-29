@@ -32,6 +32,12 @@ jobs:
           cmake -S world_model_cpp -B build/world_model_cpp
           cmake --build build/world_model_cpp -j
           ctest --test-dir build/world_model_cpp --output-on-failure
+      - name: The same with JEPA encoders (jepa.cpp, a tiny random model)
+        run: |
+          python -m pip install cpp-jepa==0.6.0
+          cmake -S world_model_cpp -B build/world_model_cpp_jepa -DWORLD_MODEL_CPP_JEPA=ON
+          cmake --build build/world_model_cpp_jepa -j "$(nproc)"
+          ctest --test-dir build/world_model_cpp_jepa --output-on-failure
 
   # Full ROS 2 Jazzy build + colcon test inside the official container.
   colcon:

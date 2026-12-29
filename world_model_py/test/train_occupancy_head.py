@@ -24,6 +24,9 @@ observation time, like Occ3D -- is reported against baselines:
     python3 world_model_py/test/train_occupancy_head.py --encoder pixels --out /tmp/occ
     # I-JEPA on a GPU (e.g. notebooks/train_occupancy_head.ipynb on Colab):
     WM_DEVICE=cuda python3 world_model_py/test/train_occupancy_head.py --encoder ijepa --out occ_out
+    # LeJEPA on the CPU, for the C++ node (pip install cpp-jepa):
+    python3 world_model_py/test/train_occupancy_head.py --encoder lejepa \
+        --model-id lejepa-vits16-pretrain-in1k-f16.gguf --out occ_out
     # real data: nuScenes v1.0-mini extracted at $NUSC
     python3 world_model_py/test/train_occupancy_head.py --data nuscenes \
         --nuscenes-root $NUSC --encoder pixels --out occ_nus
@@ -63,7 +66,12 @@ def make_encoder(name: str, device: str, model_id: str):
     if name == "ijepa":
         from world_model_py.adapters.jepa import _HFEncoder
         return _HFEncoder(model_id=model_id, device=device)
-    raise SystemExit(f"unknown encoder '{name}' (pixels | ijepa)")
+    if name == "lejepa":
+        from world_model_py.adapters.jepa import JepaCppEncoder
+        if not model_id.endswith(".gguf"):
+            raise SystemExit("--encoder lejepa needs --model-id FILE.gguf (jepa.cpp weights)")
+        return JepaCppEncoder(model_id, threads=os.cpu_count() or 4)
+    raise SystemExit(f"unknown encoder '{name}' (pixels | ijepa | lejepa)")
 
 
 def encode(enc, frames, batch):
@@ -396,8 +404,9 @@ def main() -> int:
     ap.add_argument("--max-scenes", type=int, default=0, help="nuScenes: cap scenes (0 = all)")
     ap.add_argument("--labels-only", action="store_true",
                     help="nuScenes: build the label cache and exit (no encoder / GPU)")
-    ap.add_argument("--encoder", default="pixels", choices=["pixels", "ijepa"])
-    ap.add_argument("--model-id", default="facebook/ijepa_vith14_1k")
+    ap.add_argument("--encoder", default="pixels", choices=["pixels", "ijepa", "lejepa"])
+    ap.add_argument("--model-id", default="facebook/ijepa_vith14_1k",
+                    help="HF id for ijepa, a jepa.cpp .gguf file for lejepa")
     ap.add_argument("--episodes", type=int, default=120)
     ap.add_argument("--val-episodes", type=int, default=10)
     ap.add_argument("--test-episodes", type=int, default=20)

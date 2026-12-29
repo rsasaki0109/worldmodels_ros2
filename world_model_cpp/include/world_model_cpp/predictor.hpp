@@ -24,8 +24,8 @@ struct ImageView
   bool bgr = false;                            // colour order of the first three channels
 };
 
-/// Anything that turns a frame into spatial features. Implement this to run a
-/// learned backbone (for example a JEPA) under the same head.
+/// Anything that turns a frame into spatial features. Implement this to run
+/// your own backbone under the same head.
 class Encoder
 {
 public:
@@ -43,6 +43,12 @@ public:
 private:
   int size_;
 };
+
+/// A JEPA image backbone from a jepa.cpp weights file (.gguf): its patch tokens for
+/// the whole image, squashed to the model's square input. threads: 0 = all cores.
+/// Throws std::runtime_error when the file does not load, or when the library was
+/// built without -DWORLD_MODEL_CPP_JEPA=ON.
+std::unique_ptr<Encoder> make_jepa_encoder(const std::string & gguf_path, int threads = 4);
 
 /// Encoder + occupancy head + the frame history the head needs.
 class OccupancyPredictor
