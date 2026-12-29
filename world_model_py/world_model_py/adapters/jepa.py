@@ -305,12 +305,85 @@ class PixelEncoder:
         return {"encoder": "pixels", "size": self.size, "latent_dim": self.size * self.size * 3}
 
 
+class JepaCppEncoder:
+    """A JEPA image backbone on jepa.cpp (``pip install cpp-jepa``): a ``.gguf``
+    weights file, no torch, CPU only by default. ``world_model_cpp`` runs the same
+    file, so a head trained here is served by the C++ node unchanged.
+
+    The whole image is squashed to the model's square input, because the head's
+    camera geometry spans the whole image."""
+
+    def __init__(self, path: str, threads: int = 4):
+        import ctypes
+
+        import jepa_cpp
+
+        self.path = str(path)
+        self.model = jepa_cpp.Model(self.path, threads=int(threads))
+        size = self.model.img_size
+        n, _, self._rows, self._cols = self.model.token_grid(1, size, size)
+        self._prefix = self.model.n_prefix_tokens       # CLS + registers
+        if n < 1 or n != self._prefix + self._rows * self._cols:
+            raise ValueError(f"{self.path} does not take single images")
+        # Preprocess with jepa.cpp's own C function, as the C++ encoder does: f16
+        # weights turn a last-bit difference of the input into ~1e-3 of the features.
+        self._pre = self.model.preprocess_params
+        self._pre.resize_mode = 1                       # JEPA_RESIZE_SQUASH
+        self._pre.resize_short = self._pre.crop = size
+        lib = ctypes.CDLL(str(jepa_cpp.library_path()))
+        self._preprocess, self._free = lib.jepa_preprocess_image_rgb_ex, lib.jepa_free
+        self._preprocess.restype = ctypes.c_void_p
+        self._preprocess.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                                     ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        self._free.restype, self._free.argtypes = None, [ctypes.c_void_p]
+
+    def _input(self, img: np.ndarray) -> np.ndarray:
+        """(H, W, 3) uint8 -> normalised (3, 1, size, size) float32."""
+        import ctypes
+
+        h, w = ctypes.c_int(), ctypes.c_int()
+        data = self._preprocess(ctypes.addressof(self._pre), img.ctypes.data, img.shape[0],
+                                img.shape[1], ctypes.byref(h), ctypes.byref(w))
+        if not data:
+            raise ValueError(f"jepa.cpp cannot preprocess an image of shape {img.shape}")
+        shape = (3, 1, h.value, w.value)
+        try:
+            return np.ctypeslib.as_array((ctypes.c_float * int(np.prod(shape))).from_address(data)
+                                         ).reshape(shape).copy()
+        finally:
+            self._free(data)
+
+    def embed_map(self, image_hwc_uint8: np.ndarray) -> np.ndarray:
+        """Patch tokens (rows, cols, D)."""
+        img = np.asarray(image_hwc_uint8, np.uint8)
+        if img.ndim == 2:
+            img = img[:, :, None]
+        if img.shape[2] == 1:
+            img = np.repeat(img, 3, axis=2)
+        tokens = self.model.encode(self._input(np.ascontiguousarray(img[:, :, :3])))
+        return np.asarray(tokens[self._prefix:], np.float32).reshape(self._rows, self._cols, -1)
+
+    def embed(self, image_hwc_uint8: np.ndarray) -> np.ndarray:
+        return self.embed_with_map(image_hwc_uint8)[0]
+
+    def embed_with_map(self, image_hwc_uint8: np.ndarray):
+        m = self.embed_map(image_hwc_uint8)
+        return m.mean(axis=(0, 1)), m
+
+    def embed_map_batch(self, images) -> np.ndarray:
+        return np.stack([self.embed_map(im) for im in images])
+
+    def info(self) -> dict:
+        return {"encoder": "jepa.cpp", "model_id": self.path, "latent_dim": self.model.embed_dim}
+
+
 def make_ijepa_adapter(**kwargs) -> IJepaAdapter:
     """Registry factory: build an I-JEPA adapter backed by a real HF encoder.
 
     Accepts encoder kwargs (model_id, device, dtype, image_size) plus
     ``occupancy_head`` (a trained head ``.npz`` path). ``model_id="pixels"``
-    serves a head trained on the raw-pixel baseline encoder instead. Importing the encoder
+    serves a head trained on the raw-pixel baseline encoder instead, and a ``model_id``
+    ending in ``.gguf`` runs that file on jepa.cpp (``threads=``). Importing the encoder
     (and thus torch/transformers) happens only when this is called.
     """
     adapter_dt = kwargs.pop("dt", 0.1)
@@ -321,6 +394,9 @@ def make_ijepa_adapter(**kwargs) -> IJepaAdapter:
         # train_occupancy_head.py --encoder pixels; ``pixels-N`` = NxN
         size = int(model_id.split("-", 1)[1]) if "-" in model_id else 64
         return IJepaAdapter(PixelEncoder(size=size), dt=adapter_dt, name="pixels", occupancy_head=head)
+    if model_id.endswith(".gguf"):
+        encoder = JepaCppEncoder(model_id, threads=kwargs.get("threads", 4))
+        return IJepaAdapter(encoder, dt=adapter_dt, name="jepa.cpp", occupancy_head=head)
     encoder = _HFEncoder(**kwargs)
     return IJepaAdapter(encoder, dt=adapter_dt, occupancy_head=head)
 

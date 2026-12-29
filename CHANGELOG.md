@@ -6,6 +6,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **JEPA encoders in C++**: `world_model_cpp` built with
+  `-DWORLD_MODEL_CPP_JEPA=ON` runs a JEPA image backbone through jepa.cpp
+  (`make_jepa_encoder`), and `occupancy_node` takes its `.gguf` weights as
+  `model_id`. Tested with LeJEPA ViT-S/16: about 105 ms per frame with the head on
+  4 Xeon threads. The default build is unchanged.
+- **The same encoder in Python**: `adapter:=ijepa model_id:=FILE.gguf`
+  (`pip install cpp-jepa`, no torch), and `train_occupancy_head.py --encoder
+  lejepa` to train heads for it. On 11 held-out nuScenes scenes LeJEPA beats
+  `pixels`: agents IoU 0.14 vs 0.11, average precision 0.52 vs 0.45.
+- `occupancy_node` checks at startup that the head fits the encoder.
+
 ## [0.7.2] - 2026-12-28
 
 Future occupancy from a trained head, a C++ runtime for it, and a closed-loop

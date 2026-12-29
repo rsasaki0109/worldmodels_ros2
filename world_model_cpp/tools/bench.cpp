@@ -1,10 +1,12 @@
-// Latency of the camera -> future occupancy path on this machine (one thread).
+// Latency of the camera -> future occupancy path on this machine (the head
+// runs on one thread).
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "world_model_cpp/predictor.hpp"
@@ -12,15 +14,19 @@
 int main(int argc, char ** argv)
 {
   if (argc < 2) {
-    std::printf("usage: world_model_cpp_bench HEAD.npz [frames=200] [width=640] [height=480]\n");
+    std::printf("usage: world_model_cpp_bench HEAD.npz [frames=200] [width=640] [height=480]"
+      " [ENCODER.gguf [threads=4]]\n");
     return 2;
   }
   const int frames = argc > 2 ? std::max(1, std::atoi(argv[2])) : 200;
   const int width = argc > 3 ? std::max(1, std::atoi(argv[3])) : 640;
   const int height = argc > 4 ? std::max(1, std::atoi(argv[4])) : 480;
   try {
+    auto encoder = argc > 5 ?
+      world_model::make_jepa_encoder(argv[5], argc > 6 ? std::atoi(argv[6]) : 4) :
+      std::make_unique<world_model::PixelEncoder>(64);
     world_model::OccupancyPredictor predictor(
-      std::make_unique<world_model::PixelEncoder>(64), world_model::OccupancyHead::load(argv[1]));
+      std::move(encoder), world_model::OccupancyHead::load(argv[1]));
     const auto & head = predictor.head();
     std::printf("grid %dx%d, horizon %d, %zu earlier frame(s), image %dx%d\n",
       head.rows(), head.cols(), head.horizon(), head.prev_offsets().size(), width, height);
