@@ -1,6 +1,6 @@
 # Plain CMake on purpose: builds with colcon, and without any ROS install.
 cmake_minimum_required(VERSION 3.14)
-project(world_model_cpp VERSION 0.7.2 LANGUAGES CXX)
+project(world_model_cpp VERSION 0.7.3 LANGUAGES CXX)
 
 include(CTest)
 include(GNUInstallDirs)
