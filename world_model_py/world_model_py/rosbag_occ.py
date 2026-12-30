@@ -110,6 +110,22 @@ def _tf_of(transform_msg) -> np.ndarray:
     return make_tf([t.x, t.y, t.z], [q.w, q.x, q.y, q.z])
 
 
+def _ground_plane(pts: np.ndarray) -> tuple:
+    """(height at x = y = 0, median residual) of a plane fitted to ground points.
+    A plain median is off on slopes: the uphill side is nearer, so better seen."""
+    if len(pts) < 50:
+        return np.nan, np.inf
+    A = np.c_[pts[:, :2], np.ones(len(pts))]
+    keep = np.ones(len(pts), bool)
+    for _ in range(4):
+        if keep.sum() < 20:
+            return np.nan, np.inf
+        plane = np.linalg.lstsq(A[keep], pts[keep, 2], rcond=None)[0]
+        res = np.abs(pts[:, 2] - A @ plane)
+        keep = res < max(0.05, 1.5 * np.median(res))
+    return float(plane[2]), float(np.median(res))
+
+
 class TfTree:
     """Static transforms, looked up between any two connected frames."""
 
@@ -149,9 +165,10 @@ class BagOccupancy:
                  image_width: int = 448, image_topic: str = "", camera_info_topic: str = "",
                  lidar_topic: str = "", odom_topic: str = "", camera_stride: int = 1,
                  max_range: float = 30.0, scan_window: float = 0.1, robot_radius: float = 0.5,
-                 intrinsics=None, camera_frame: str = "", log=None):
+                 intrinsics=None, camera_frame: str = "", ground_z=None, log=None):
         """``intrinsics=(fx, fy, cx, cy)`` (pixels at the recorded resolution) and
-        ``camera_frame`` replace a missing ``CameraInfo`` topic."""
+        ``camera_frame`` replace a missing ``CameraInfo`` topic. ``ground_z`` is
+        the height of the ground in the base frame (measured when None)."""
         from rosbags.typesys import Stores, get_typestore
 
         self.path = Path(path)
@@ -311,8 +328,13 @@ class BagOccupancy:
         self._scan_origin = [s[3] for s in scans]
         # The head and the field of view take z = 0 as the ground. A legged robot's
         # base frame is its body, half a metre up: move the camera model instead.
-        ground = np.array([s[4] for s in scans])
-        self.ground_z = float(np.nanmedian(ground)) if np.isfinite(ground).any() else 0.0
+        if ground_z is None:
+            # the height is a property of the robot: trust its smoothest quarter of ground
+            z, rough = np.array([s[4] for s in scans]).reshape(-1, 2).T
+            smooth = rough <= np.quantile(rough, 0.25) if len(rough) else rough > 0
+            z = z[smooth & np.isfinite(z)]
+            ground_z = np.median(z) if len(z) else 0.0
+        self.ground_z = float(ground_z)
         if abs(self.ground_z) > 0.1:
             P = self.camera.P.copy()
             P[:, 3] += P[:, 2] * self.ground_z
@@ -325,8 +347,8 @@ class BagOccupancy:
     # --- helpers ----------------------------------------------------------------
     def _reduce_scan(self, ts: int, xyz: np.ndarray, robot_radius: float):
         """(world obstacle points near the grid, world end points of the farthest
-        ray per azimuth, sensor origin, height of the nearby ground below the base
-        frame's origin): all a label needs from one scan."""
+        ray per azimuth, sensor origin, (ground height under the base frame's origin,
+        roughness)): all a label needs from one scan."""
         T_wb = self._pose(ts)
         base = transform(self.T_base_lidar, xyz)
         r = np.linalg.norm(base[:, :2], axis=1)
@@ -336,8 +358,7 @@ class BagOccupancy:
         level = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]) @ T_wb[:3, :3]
         upright = base @ level.T
         hag = height_above_ground(upright, max_slope=MAX_SLOPE)
-        near = upright[(hag < 0.1) & (r > robot_radius) & (r < 5.0), 2]
-        ground = float(np.median(near)) if len(near) >= 20 else np.nan
+        ground = _ground_plane(upright[(hag < 0.1) & (r > robot_radius) & (r < 5.0)])
         world = transform(T_wb, base).astype(np.float32)
         obs = (hag > Z_BAND[0]) & (hag < Z_BAND[1]) & (r > robot_radius) & (r < self._reach)
         origin = (T_wb @ self.T_base_lidar)[:3, 3].copy()

@@ -260,7 +260,7 @@ class RosbagSource:
                          camera_stride=args.camera_stride,
                          intrinsics=([float(v) for v in args.camera_intrinsics.split(",")]
                                      if args.camera_intrinsics else None),
-                         camera_frame=args.camera_frame, log=log)
+                         camera_frame=args.camera_frame, ground_z=args.ground_z, log=log)
         vi = b.valid_indices()
         segments = {}
         if len(vi):
@@ -428,6 +428,9 @@ def main() -> int:
     ap.add_argument("--camera-intrinsics", default="",
                     help="rosbag without CameraInfo: fx,fy,cx,cy in recorded-image pixels")
     ap.add_argument("--camera-frame", default="", help="rosbag: override the camera TF frame")
+    ap.add_argument("--ground-z", type=float, default=None,
+                    help="rosbag: height of the ground in the odometry's base frame, e.g. -0.5 "
+                         "for a legged robot's body frame (default: measured)")
     ap.add_argument("--camera-stride", type=int, default=2, help="rosbag: keep every Nth frame")
     ap.add_argument("--prev-offsets", type=lambda v: tuple(int(x) for x in v.split(",")), default=(1,),
                     help="earlier frames the head sees, in frames back (e.g. 1,2,4)")

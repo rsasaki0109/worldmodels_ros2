@@ -212,3 +212,14 @@ def test_ground_below_the_base_frame_is_measured(tmp_path, monkeypatch):
     assert body.ground_z == pytest.approx(flat.ground_z - 0.5, abs=0.02)
     pts = np.array([[4.0, 0.5, 0.0], [6.0, -1.0, 1.0]])
     np.testing.assert_allclose(body.camera.project(pts)[:2], flat.camera.project(pts)[:2], atol=0.6)
+
+
+def test_ground_height_on_a_slope_seen_mostly_uphill():
+    from world_model_py.rosbag_occ import _ground_plane
+    rng = np.random.default_rng(0)
+    xy = np.r_[rng.uniform((1, -4), (5, 4), (900, 2)), rng.uniform((-5, -4), (-1, 4), (100, 2))]
+    pts = np.c_[xy, 0.15 * xy[:, 0] - 0.5 + rng.normal(0, 0.02, len(xy))]
+    assert np.median(pts[:, 2]) > -0.2                    # what a plain median says
+    z, rough = _ground_plane(pts)
+    assert z == pytest.approx(-0.5, abs=0.03) and rough < 0.05
+    assert np.isnan(_ground_plane(pts[:10])[0])
