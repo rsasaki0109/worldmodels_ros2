@@ -116,6 +116,13 @@ python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts
     --out gz_eval.json --ros-args -p use_sim_time:=true
 ```
 
+The four drives take about 20 minutes and 2 GB. The evaluation takes about 3.5 minutes
+per episode on a 4-core CPU, so 15 episodes of 4 conditions take about 3.5 hours. It
+continues where it stopped if you start it again with the same `--out`.
+
+For a quick try without recording or training, use the head that ships for the demo and
+one episode: `--episodes 1 --head world_model_viz/demo/occupancy_head_gz.npz`.
+
 **The C++ node in the same loop.** `wm_runtime:=cpp` (`gz_nav_eval.py --runtime
 cpp`) serves the head from
 [`occupancy_node`](../world_model_runtime/README.md) instead of `runtime_node` +
