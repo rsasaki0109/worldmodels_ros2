@@ -38,7 +38,8 @@ colcon build --packages-up-to world_model_runtime world_model_viz --cmake-args -
 source install/setup.bash
 ros2 run world_model_runtime occupancy_node --ros-args \
     -p occupancy_head:=occupancy_head_lejepa_nuscenes.npz \
-    -p model_id:=lejepa-vits16-pretrain-in1k-f16.gguf
+    -p model_id:=lejepa-vits16-pretrain-in1k-f16.gguf \
+    -p qos_overrides./image.subscription.reliability:=reliable
 ```
 
 To feed it a scene it was not trained on, get `v1.0-mini` from nuScenes (free,
@@ -57,7 +58,9 @@ rviz2 -d install/world_model_viz/share/world_model_viz/rviz/imagination.rviz   #
 ros2 bag play scene-0916 -r 0.5                                                # needs /cmd_vel, in the bag
 ```
 
-`-r 0.5` lets a 4-core CPU keep up with all frames. `republish` needs
+`-r 0.5` lets a 4-core CPU keep up with all frames. Without the `reliable`
+setting, most of these 1600×900 images were lost on the way to the node when we
+tried it, whatever the CPU. `republish` needs
 `ros-$ROS_DISTRO-compressed-image-transport`.
 
 What to expect, as IoU on visible cells (the prior is one fixed map, the average
