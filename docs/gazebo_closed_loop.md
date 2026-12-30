@@ -1,0 +1,157 @@
+# Closed loop in Gazebo: does it help Nav2?
+
+![Per-seed differences against the LiDAR-only baseline](gz_closed_loop.png)
+
+<sub>Each dot is one seed: the same pedestrian crossings with and without the
+World Model, compared pairwise. Left: how close the robot came to a pedestrian
+(higher means more clearance). Right: time spent in contact (lower is better).</sub>
+
+`world_model_bringup` has a headless Gazebo Harmonic world (`wm_crossing`): a
+22 m corridor with crates and four pedestrians crossing it back and forth at
+0.5–0.8 m/s. The pedestrians do not react to the robot. The robot carries a
+camera and a 16-beam LiDAR. Everything runs on a CPU:
+
+1. **Data.** `gz_crossing.launch.py record:=DIR drive:=300` drives the robot
+   along random waypoints and records a rosbag. Four 5-minute bags were recorded.
+2. **Head.** `train_occupancy_head.py --data rosbag` trains the head on it (raw
+   pixels encoder, CPU). On the held-out bag, mean IoU is 0.59, against 0.67
+   for a privileged copy of the true current occupancy and 0.08 for the prior.
+3. **Nav2.** `gz_nav.launch.py` runs map-free Nav2: MPPI, NavFn, and rolling
+   odom-frame costmaps built from the LiDAR. `world_model:=true` adds the
+   `WorldModelLayer` to both costmaps, fed live by `runtime_node` from the
+   camera at 5 Hz. Predictions arrive 0.16 s old (median, sim time).
+4. **Episodes.** `gz_nav_eval.py` drives the robot 21 m to the end of the
+   corridor. The pedestrians stand at the walls until the goal is sent, then
+   start after delays drawn from the seed. Every condition therefore meets the
+   same crossings. Contacts (robot footprint overlapping a pedestrian) come
+   from Gazebo ground truth. Physics runs at 0.3× real time, so the model
+   keeps up; the evaluator checks the speed before every episode.
+
+| 15 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
+|---|---|---|---|---|---|---|
+| baseline (LiDAR obstacle layer) | 15/15 | 14/15 | 23 | 31.3 s | −0.38 m | **48.7 s** |
+| + `WorldModelLayer` (every predicted cell `LETHAL`) | 15/15 | 13/15 | 22 | **21.7 s** | **−0.19 m** | 52.9 s |
+| + `WorldModelLayer` (graded `step_costs`) | 15/15 | 13/15 | 21 | 23.9 s | −0.28 m | 50.0 s |
+| + `WorldModelTimeCritic` (MPPI, time-indexed; LiDAR-only costmaps) | 15/15 | 13/15 | **20** | 25.1 s | −0.24 m | **48.2 s** |
+
+(Closest approach is the surface-to-surface distance; negative means overlap.)
+
+**It does not prevent contacts here, but encounters are milder.** These
+pedestrians walk into the robot no matter what, and almost every episode has a
+contact in every condition. The comparison is paired per seed:
+
+- **Clearance improves with the all-`LETHAL` layer.** The closest approach is
+  0.19 m larger on average, and larger on 13 of 15 seeds (sign test p = 0.01).
+  It costs time: the robot is 4.2 s slower on average.
+- **The graded layer shows the same direction, more weakly.** Clearance is
+  +0.10 m (p = 0.61) and contact time 0.5 s shorter (p = 0.09). Neither is
+  significant.
+- **The head forecasts pedestrians only weakly.** On the held-out bag it marks
+  19% of the cells pedestrians will occupy 1.5 s ahead, against 3% for the
+  current LiDAR view. That is a real gain, but most future pedestrian
+  positions are still missed.
+- **False alarms are rare.** Only 0.4 predicted cells per frame lie 0.5 m or
+  more from any real obstacle.
+
+**An earlier version of this evaluation was wrong.** The pedestrians' start
+delays counted from when their control process launched, so the same seed did
+not give the same crossings in every condition. That version showed the layer
+making things worse (26 contacts against 7), which was an artifact. Pedestrians
+now start with the goal. In the same flawed setup, two runs of the identical
+baseline gave 6/15 and 13/15 episodes with a contact.
+
+- **The time-indexed critic keeps the robot's pace.** A 2 s union of
+  predictions stamped into a costmap loses *when* each cell will be occupied.
+  `world_model_mppi_critics::WorldModelTimeCritic` instead checks the MPPI
+  trajectory point reached at time t against the prediction for t. With it,
+  clearance is +0.14 m (larger on 11 of 15 seeds, p = 0.12) at no time cost
+  (−0.5 s), but contacts are not significantly fewer.
+
+**What limits the head.** We tried the encoder first, then temporal context.
+All numbers are on the held-out bag. Pedestrian recall is the share of cells
+a pedestrian will occupy 1.5 s ahead that the head predicts.
+
+| head | map IoU | pedestrian recall, 1.5 s | runtime |
+|---|---|---|---|
+| I-JEPA ViT-H, previous frame 0.5 s back | 0.45 | 10.6% | 4.2 s/frame (CPU) |
+| raw pixels, previous frame 0.5 s back | 0.55 | 11.6% | 0.45 s/frame |
+| raw pixels, previous frame 0.1 s back | 0.58 | 14.6% | 0.45 s/frame |
+| raw pixels, previous frame 0.2 s back | 0.59 | 17.0% | 0.45 s/frame |
+| **raw pixels, frames 0.1, 0.2 and 0.4 s back** (`--prev-offsets 1,2,4`) | **0.59** | **22.8%** | 0.45 s/frame |
+
+- **I-JEPA does not help here.** Gazebo's flat-shaded images and I-JEPA's
+  16×16 token grid give it nothing over raw pixels, and it is 9× slower.
+- **Temporal context helps.** Several earlier frames (`prev_offsets`) raise
+  pedestrian recall by a third over the best single-frame head.
+- **Better recall did not carry over to the closed loop.** With that head
+  (15 paired seeds, RTF 0.12, so the head gets every 0.1 s frame):
+
+  | | success | episodes with a contact | contacts | closest approach (mean) | time to goal |
+  |---|---|---|---|---|---|
+  | baseline | 15/15 | 13/15 | 19 | −0.28 m | 47.4 s |
+  | + layer, all `LETHAL` | 14/15 | 11/15 | 16 | −0.15 m | 49.9 s |
+  | + time-indexed critic | 15/15 | 13/15 | 17 | −0.23 m | 47.3 s |
+
+  - The layer still trends towards more clearance (+0.13 m, 10/15 seeds,
+    p = 0.30) and costs time (+2.4 s, slower on 12/15, p = 0.035).
+  - The one failure is the all-`LETHAL` global costmap blocking the corridor.
+  - The critic shows no effect.
+  - The same baseline gave 23 contacts in the earlier run, so run-to-run
+    spread is as large as these effects.
+
+```bash
+# world + data collection (headless; CPU only)
+ros2 launch world_model_bringup gz_crossing.launch.py record:=/data/gz/run0 drive:=300 seed:=0
+python3 world_model_py/test/train_occupancy_head.py --data rosbag \
+    --bags /data/gz/run0 /data/gz/run1 /data/gz/run2 /data/gz/run3 --encoder pixels --out gz_head
+# closed loop: baseline vs + WorldModelLayer / + WorldModelTimeCritic, same seeds
+python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \
+    --episodes 15 --conditions baseline,wm_lethal,wm,wm_critic --head gz_head/occupancy_head_pixels.npz \
+    --out gz_eval.json --ros-args -p use_sim_time:=true
+```
+
+**The C++ node in the same loop.** `wm_runtime:=cpp` (`gz_nav_eval.py --runtime
+cpp`) serves the head from
+[`occupancy_node`](../world_model_runtime/README.md) instead of `runtime_node` +
+`bag_relay`. Same head, same seeds, all-`LETHAL` layer, on a 4-core 2.1 GHz Xeon:
+
+| runtime | Gazebo speed | seeds | success | contacts | time to goal | predictions | prediction age (median, sim time) |
+|---|---|---|---|---|---|---|---|
+| Python | 0.3× | 6 | 6/6 | 7 | 47.0 s | 5.0 Hz | 0.108 s |
+| **C++** | 0.3× | 6 | 6/6 | 8 | 48.8 s | 5.0 Hz | **0.008 s** |
+| Python | 1× (real time) | 3 | 3/3 | 5 | 50.2 s | 2.9 Hz | 0.46 s |
+| **C++** | 1× (real time) | 3 | 3/3 | 4 | 49.5 s | **5.0 Hz** | **0.03 s** |
+
+The C++ node keeps the head's 5 Hz in real time, where the Python nodes drop
+40% of the frames. At 0.3× speed it used 4% of one core and 49 MB, against 56%
+and 194 MB. It does not change how well the robot avoids people: the prediction
+is the same, and these few seeds show no difference in contacts. (This head was
+retrained with 10 epochs, IoU 0.44, so do not compare with the tables above.)
+
+**LeJEPA in the same loop.** The C++ node with the real LeJEPA weights
+(`model_id:=….gguf`, 4 encoder threads) against `pixels`, run back to back on the
+same machine. Both heads were trained on the same bags with 10 epochs:
+
+| encoder | IoU on held-out bag segments | Gazebo speed | seeds | success | contacts | time to goal | predictions | prediction age (median, sim time) |
+|---|---|---|---|---|---|---|---|---|
+| LeJEPA | 0.40 | 0.3× | 6 | 6/6 | 8 | 48.2 s | 5.0 Hz | 0.04 s |
+| `pixels` | 0.44 | 0.3× | 6 | 6/6 | 8 | 47.5 s | 5.0 Hz | 0.008 s |
+| LeJEPA | 0.40 | 1× (real time) | 3 | 3/3 | 4 | 52.4 s | 4.0–4.8 Hz | 0.21–0.29 s |
+| `pixels` | 0.44 | 1× (real time) | 3 | 3/3 | 4 | 58.3 s | 5.0 Hz | 0.04 s |
+
+It runs reliably, but as with I-JEPA it does not help on Gazebo's flat-shaded
+images, and with Gazebo and Nav2 on the same 4 cores it falls slightly short of
+5 Hz. Contacts are the same, and too few to show a small difference. Use `pixels`
+in simulation or when the CPU is busy. On real camera images LeJEPA is the one to
+try, as it won on [nuScenes](occupancy.md#real-data-nuscenes-labels-from-lidar--boxes): compare
+both on your own data.
+
+Making this loop run turned up three bugs in the `WorldModelLayer`, all fixed:
+
+- it ignored the grids' frame;
+- on a costmap finer than the grid, it marked only each cell's centre;
+- after a costmap clear (a Nav2 recovery) it never reported itself current
+  again, so every later plan failed. The tables above the C++ comparison predate
+  this fix, so a run that needed a recovery could not finish.
+
+`integration_occupancy_nav2.py` now checks the TF path too.

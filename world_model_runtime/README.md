@@ -74,7 +74,7 @@ cones. Do not use it to keep a robot or a car safe.
 
 **On your own camera** it is untested, and the head has nuScenes' camera
 position and lens built in. For a robot,
-[train a head from your rosbag](../README.md#your-own-robot-train-from-a-rosbag).
+[train a head from your rosbag](../docs/train_from_rosbag.md).
 
 ## Interface
 
