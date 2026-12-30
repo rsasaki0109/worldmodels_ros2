@@ -7,10 +7,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
+  Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - A [pretrained LeJEPA occupancy head](world_model_runtime/README.md#pretrained-head),
   trained on nuScenes and therefore CC BY-NC-SA 4.0 (non-commercial). It is a
   separate download, not part of the packages.
 - `test/nuscenes_to_rosbag.py` also writes `/cmd_vel`, the head's ego input.
+
+### Fixed
+- `occupancy_marker_node` no longer prints a traceback when its launch is stopped.
 
 ## [0.7.3] - 2026-12-29
 

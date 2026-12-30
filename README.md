@@ -22,12 +22,15 @@ Images: [nuScenes](https://www.nuscenes.org/) © Motional; this video is
 Camera topics or a rosbag2 go in. Typed ROS 2 messages come out: future
 occupancy for the Nav2 costmap and controllers, imagined futures for RViz and
 Foxglove, and a surprise score for anomaly monitoring. Try it with no GPU, no
-robot and no dataset:
+robot, no download and no Gazebo or Nav2 (ROS 2 Jazzy with RViz):
 
 ```bash
-colcon build && source install/setup.bash
-ros2 launch world_model_viz imagination_demo.launch.py
+colcon build --packages-up-to world_model_viz && source install/setup.bash
+ros2 launch world_model_viz occupancy_demo.launch.py
 ```
+
+It loops a bundled 20 s Gazebo recording through the C++ node and a head trained
+on other recordings of that world: [what you see](#1-see-a-trained-head-at-work-rviz).
 
 ## Highlights
 
@@ -98,10 +101,25 @@ replacement · a safety-certified controller · a replacement for Nav2 or Autowa
 
 ## Try it in 5 minutes — no robot, no dataset, no training
 
-The `dummy` adapter is deterministic and **GPU-free**, so the whole pipeline
-runs anywhere.
+Everything here runs **GPU-free**. Step 1 uses a trained head; the other steps
+use the `dummy` adapter, a deterministic stand-in for a model.
 
-### 1. Standalone CLI (no ROS needed)
+### 1. See a trained head at work (RViz)
+
+```bash
+colcon build --packages-up-to world_model_viz && source install/setup.bash
+ros2 launch world_model_viz occupancy_demo.launch.py       # rviz:=false on headless
+```
+
+![RViz: camera image, predicted cells and LiDAR points](docs/occupancy_demo.webp)
+
+<sub>The camera image goes in, cells come out: green = occupied 0.5 s ahead, red =
+2 s ahead (higher). White dots are the LiDAR of the same moment, for comparison
+only; the model does not see them.</sub>
+
+@@NUM@@
+
+### 2. Standalone CLI (no ROS needed)
 
 ```bash
 cd world_model_py
@@ -117,7 +135,7 @@ python -m world_model_py.cli bench-compare --adapters dummy,remote --out compare
 A live version of this dashboard is published to GitHub Pages on every push:
 **<https://rsasaki0109.github.io/worldmodels_ros2/>**.
 
-### 2. ROS 2 runtime
+### 3. ROS 2 runtime
 
 ```bash
 # build
@@ -132,7 +150,7 @@ ros2 topic echo /world_model_runtime/future_state
 ros2 topic echo /world_model_runtime/risk_score
 ```
 
-### 3. See the imagination (RViz)
+### 4. See the imagination (RViz)
 
 One command brings up the dummy runtime, synthetic observations, the
 imagination viewer and RViz. The predicted occupancy is stacked along +z
@@ -149,7 +167,7 @@ ros2 launch world_model_viz imagination_demo.launch.py     # rviz:=false on head
 (green = soon → red = later), with the risk of the planned action. The viewer
 republishes `MarkerArray` on `/world_model_viz/imagination`.</sub>
 
-### 4. See the imagination (Foxglove)
+### 5. See the imagination (Foxglove)
 
 No ROS needed to *look*: a recorded clip ships in the repo. Open
 [Foxglove](https://foxglove.dev/) → "Open local file" →
@@ -168,7 +186,7 @@ ros2 bag record -s mcap -o my_run \
 panel and enable the `/world_model_viz/imagination` topic — markers carry their
 own colors.)
 
-### 5. Replay your own rosbag2
+### 6. Replay your own rosbag2
 
 Feed a recorded drive through the World Model — no robot, no synthetic publisher.
 The `bag_relay` node joins camera + `cmd_vel` + `odom` into
@@ -212,7 +230,7 @@ ros2 service call /world_model_planning/imagine_futures \
 Use `adapter:=ijepa` on a GPU box for real latent encoding; `dummy` works
 GPU-free for pipeline smoke tests.
 
-### 6. Counterfactual replay demo (bundled bag, one command)
+### 7. Counterfactual replay demo (bundled bag, one command)
 
 A synthetic driving bag ships in the repo. This replays it, records
 `experience.npz`, auto-calls `ImagineFutures`, and shows the L / straight / R

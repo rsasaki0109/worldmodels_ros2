@@ -15,6 +15,8 @@ setup(
         (os.path.join("share", package_name, "launch"), glob("launch/*.launch.py")),
         (os.path.join("share", package_name, "rviz"), glob("rviz/*.rviz")),
         (os.path.join("share", package_name, "foxglove"), glob("foxglove/*.json")),
+        (os.path.join("share", package_name, "demo"), ["demo/occupancy_head_gz.npz"]),
+        (os.path.join("share", package_name, "demo", "gz_crossing"), glob("demo/gz_crossing/*")),
     ],
     install_requires=["setuptools", "numpy"],
     zip_safe=True,
