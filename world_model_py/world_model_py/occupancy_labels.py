@@ -126,7 +126,8 @@ def points_in_boxes(pts: np.ndarray, boxes: np.ndarray, inflate: float = 0.0) ->
 
 
 def height_above_ground(pts: np.ndarray, cell: float = 1.0, window: int = 2,
-                        percentile: float = 10.0, outlier: float = 0.5) -> np.ndarray:
+                        percentile: float = 10.0, outlier: float = 0.5,
+                        max_slope: float = 0.0) -> np.ndarray:
     """Per-point height above a local ground estimate (pure numpy).
 
     Ground = a low percentile of the returns in each ``cell`` x ``cell`` column
@@ -134,7 +135,11 @@ def height_above_ground(pts: np.ndarray, cell: float = 1.0, window: int = 2,
     min-filtered over a ``(2*window+1)^2`` neighbourhood so a column holding
     only a car roof borrows the road next to it. Columns more than ``outlier``
     metres below their neighbourhood median are dropped first. Robust to slopes and to
-    ego-pose pitch error, which a fixed z threshold is not at 30+ m range."""
+    ego-pose pitch error, which a fixed z threshold is not at 30+ m range.
+
+    ``max_slope`` (rise over run) is how much higher than a neighbouring column the
+    ground may be: with 0, a road rising more than the obstacle height over the
+    window counts as an obstacle."""
     pts = np.asarray(pts, dtype=np.float64)
     if len(pts) == 0:
         return np.zeros(0)
@@ -152,9 +157,9 @@ def height_above_ground(pts: np.ndarray, cell: float = 1.0, window: int = 2,
     ground = ground.reshape(shape)
     w = int(window)
 
-    def shifts(a, fill):
+    def shifts(a, fill, slope=0.0):
         p = np.pad(a, w, constant_values=fill)
-        return np.stack([p[dy:dy + shape[0], dx:dx + shape[1]]
+        return np.stack([p[dy:dy + shape[0], dx:dx + shape[1]] + slope * cell * np.hypot(dy - w, dx - w)
                          for dy in range(2 * w + 1) for dx in range(2 * w + 1)])
 
     # a column far below its neighbourhood's median is a stray return, not road
@@ -163,7 +168,7 @@ def height_above_ground(pts: np.ndarray, cell: float = 1.0, window: int = 2,
         warnings.simplefilter("ignore", RuntimeWarning)
         med = np.nanmedian(shifts(g, np.nan), axis=0)
     ground = np.where(ground < med - outlier, np.inf, ground)
-    local = shifts(ground, np.inf).min(axis=0)
+    local = shifts(ground, np.inf, max_slope).min(axis=0)
     return pts[:, 2] - local[ij[:, 0], ij[:, 1]]
 
 

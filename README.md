@@ -787,7 +787,16 @@ them both ways:
   are identical to nuScenes' calibration;
 - visibility IoU is 0.90–0.92;
 - the annotation-free rosbag labels agree with the box-annotated ones: precision
-  0.84–0.95 and recall 0.89–0.96 within ±1 cell, both now and at t + 2 s.
+  0.84–0.98 and recall 0.82–0.90 within ±1 cell, both now and at t + 2 s.
+
+**Checked on a real robot.** The labels were also checked by eye on a walking
+ANYmal in a Zurich street, from the
+[GrandTour](https://grand-tour.leggedrobotics.com/) dataset converted to a
+rosbag2: people, bikes and hedges line up with the camera image. That recording
+showed uphill roads labelled as obstacles, now fixed: heights are measured along
+gravity, and ground may rise up to 15%. This needs an odometry whose z axis
+points up. A 6-minute recording with a 32-beam LiDAR takes 1.7 GB of RAM (it took
+4.6 GB).
 
 (SCAND, CC0, was the first candidate. Its bags carry no `CameraInfo` and no
 sensor TF, and some carry only raw Velodyne packets, so it would need its own

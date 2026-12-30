@@ -166,3 +166,25 @@ def test_intrinsics_replace_missing_camera_info(tmp_path):
     ref = BagOccupancy(path, GRID, image_width=64)
     assert b.topics["camera_info"] == ""
     assert np.allclose(b.camera.P, ref.camera.P)
+
+
+@pytest.mark.parametrize("slope,pitch", [(0.12, 0.0), (0.0, 0.12), (0.12, 0.12)])
+def test_slopes_and_a_pitching_robot_are_not_obstacles(bag, slope, pitch):
+    """An uphill road, seen by a robot whose body pitches: only the box is one."""
+    gx, gy = np.meshgrid(np.arange(-8.0, 8.0, 0.1), np.arange(-4.0, 4.0, 0.1))
+    ground = np.stack([gx.ravel(), gy.ravel(), slope * gx.ravel()], 1)
+    by, bz = np.meshgrid(np.arange(-0.5, 0.5, 0.05), np.arange(0.0, 1.0, 0.05))
+    box = np.stack([np.full(by.size, 5.0), by.ravel(), slope * 5.0 + bz.ravel()], 1)
+    world = np.concatenate([ground, box])
+
+    c, s = np.cos(pitch), np.sin(pitch)
+    T_wb = np.eye(4)
+    T_wb[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    original, bag._pose = bag._pose, lambda ts: T_wb
+    try:
+        inv = np.linalg.inv(T_wb @ bag.T_base_lidar)
+        obs, _, _ = bag._reduce_scan(0, world @ inv[:3, :3].T + inv[:3, 3], robot_radius=0.5)
+    finally:
+        bag._pose = original
+    assert len(obs) > 100
+    np.testing.assert_allclose(obs[:, 0], 5.0, atol=1e-3)

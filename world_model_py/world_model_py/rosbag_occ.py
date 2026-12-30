@@ -37,6 +37,8 @@ from .occupancy_labels import (
 
 #: obstacle height band above the local ground (metres)
 Z_BAND = (0.3, 2.0)
+#: steepest ground (rise over run) that is still ground, not an obstacle
+MAX_SLOPE = 0.15
 
 _IMAGE_TYPES = ("sensor_msgs/msg/CompressedImage", "sensor_msgs/msg/Image")
 _FLOAT32 = 7   # sensor_msgs/PointField.FLOAT32
@@ -207,14 +209,14 @@ class BagOccupancy:
                            "lidar": lidar_c.topic, "odom": odom_c.topic}
 
             info = None
-            cams, scans, odom = [], [], []
+            cams, odom = [], []
             tf = TfTree()
             dynamic = set()
             base_frame = None
             cam_count = 0
             native = None
-            used = [c for c in (cam_c, info_c, lidar_c, odom_c, *tf_cs) if c is not None]
-            _ensure_types(store, used)
+            used = [c for c in (cam_c, info_c, odom_c, *tf_cs) if c is not None]
+            _ensure_types(store, [*used, lidar_c])
             for conn, _, raw in reader.messages(connections=used):
                 msg = deserialize(raw, conn.msgtype)
                 if conn is info_c:
@@ -225,10 +227,6 @@ class BagOccupancy:
                         native = native if cam_count else (img.shape[1], img.shape[0])
                         cams.append((stamp_ns(msg.header), msg.header.frame_id, self._resize(img)))
                     cam_count += 1
-                elif conn is lidar_c:
-                    xyz = pointcloud2_xyz(msg)
-                    xyz = xyz[np.linalg.norm(xyz[:, :2], axis=1) < max_range]
-                    scans.append((stamp_ns(msg.header), msg.header.frame_id, xyz))
                 elif conn is odom_c:
                     p = msg.pose.pose
                     odom.append((stamp_ns(msg.header), make_tf(
@@ -251,11 +249,10 @@ class BagOccupancy:
                                     continue
                         tf.add(key[0], key[1], _tf_of(t.transform))
 
-        if (info is None and intrinsics is None) or not cams or not scans or not odom:
+        if (info is None and intrinsics is None) or not cams or not lidar_c.msgcount or not odom:
             raise ValueError(f"bag {self.name}: missing camera_info/camera/lidar/odom messages")
         self.base_frame = base_frame.lstrip("/")
         cams.sort(key=lambda c: c[0])
-        scans.sort(key=lambda s: s[0])
         odom.sort(key=lambda o: o[0])
         self._odom_t = np.array([o[0] for o in odom], np.int64)
         self._odom_T = np.stack([o[1] for o in odom])
@@ -263,7 +260,6 @@ class BagOccupancy:
         # sensor mounts in the base frame
         cam_frame = camera_frame or (info.header.frame_id if info is not None else "") or cams[0][1]
         self.T_base_cam = tf.lookup(self.base_frame, cam_frame)
-        self.T_base_lidar = tf.lookup(self.base_frame, scans[0][1])
         if info is not None:
             K = np.asarray(info.k if hasattr(info, "k") else info.K, np.float64).reshape(3, 3).copy()
             width, height = float(info.width), float(info.height)
@@ -283,26 +279,61 @@ class BagOccupancy:
         self.times = np.array([c[0] for c in cams], np.int64)
         self.frames = [c[2] for c in cams]
 
-        # per scan: world obstacle points, world points for visibility, sensor origin
-        self._scan_t, self._scan_obs, self._scan_all, self._scan_origin = [], [], [], []
-        for ts, _, xyz in scans:
-            if not t0 <= ts <= t1:
-                continue
-            base = transform(self.T_base_lidar, xyz)
-            r = np.linalg.norm(base[:, :2], axis=1)
-            hag = height_above_ground(base)
-            obs = (hag > Z_BAND[0]) & (hag < Z_BAND[1]) & (r > robot_radius)
-            T_w = self._pose(ts) @ self.T_base_lidar
-            world = transform(T_w, xyz).astype(np.float32)
-            self._scan_t.append(ts)
-            self._scan_obs.append(world[obs])
-            self._scan_all.append(world[hag < Z_BAND[1]])
-            self._scan_origin.append(T_w[:3, 3].copy())
-        self._scan_t = np.array(self._scan_t, np.int64)
+        # obstacles farther than this from the robot reach no label: the farthest grid
+        # corner + the most the robot moves within a label's time span
+        g = self.grid
+        x = np.array([g.origin[0], g.origin[0] + g.cols * g.resolution])
+        y = np.array([g.origin[1], g.origin[1] + g.rows * g.resolution])
+        span = int((self.horizon * self.dt + scan_window) * 1e9)
+        path = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(self._odom_T[:, :2, 3], axis=0), axis=1))]
+        later = np.minimum(np.searchsorted(self._odom_t, self._odom_t + span), len(path) - 1)
+        self._reach = float(np.hypot(np.abs(x).max(), np.abs(y).max()) + (path[later] - path).max() + 1.0)
+
+        # a second pass for the scans, now that mounts and poses are known: each is
+        # cut down to what the labels use, as raw scans of a real LiDAR fill the RAM
+        lidar_frame, scans = None, []
+        with Reader(self.path) as reader:
+            conns = [c for c in reader.connections if c.topic == lidar_c.topic]
+            for conn, _, raw in reader.messages(connections=conns):
+                msg = deserialize(raw, conn.msgtype)
+                if lidar_frame is None:
+                    lidar_frame = msg.header.frame_id
+                    self.T_base_lidar = tf.lookup(self.base_frame, lidar_frame)
+                ts = stamp_ns(msg.header)
+                if t0 <= ts <= t1:
+                    xyz = pointcloud2_xyz(msg)
+                    xyz = xyz[np.linalg.norm(xyz[:, :2], axis=1) < max_range]
+                    scans.append((ts, *self._reduce_scan(ts, xyz, robot_radius)))
+        scans.sort(key=lambda s: s[0])
+        self._scan_t = np.array([s[0] for s in scans], np.int64)
+        self._scan_obs = [s[1] for s in scans]
+        self._scan_all = [s[2] for s in scans]
+        self._scan_origin = [s[3] for s in scans]
         log(f"  {len(self.frames)} camera frames, {len(self._scan_t)} scans, "
             f"{(t1 - t0) / 1e9:.0f} s, base frame '{self.base_frame}'")
 
     # --- helpers ----------------------------------------------------------------
+    def _reduce_scan(self, ts: int, xyz: np.ndarray, robot_radius: float):
+        """(world obstacle points near the grid, world end points of the farthest
+        ray per azimuth, sensor origin): all a label needs from one scan."""
+        T_wb = self._pose(ts)
+        base = transform(self.T_base_lidar, xyz)
+        r = np.linalg.norm(base[:, :2], axis=1)
+        # heights along gravity: a walking robot pitches, and so would the ground
+        yaw = yaw_of(T_wb[:3, :3])
+        c, s = np.cos(yaw), np.sin(yaw)
+        level = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]) @ T_wb[:3, :3]
+        hag = height_above_ground(base @ level.T, max_slope=MAX_SLOPE)
+        world = transform(T_wb, base).astype(np.float32)
+        obs = (hag > Z_BAND[0]) & (hag < Z_BAND[1]) & (r > robot_radius) & (r < self._reach)
+        origin = (T_wb @ self.T_base_lidar)[:3, 3].copy()
+        low = world[hag < Z_BAND[1]]
+        d = low[:, :2] - origin[:2]
+        az = np.floor(np.degrees(np.arctan2(d[:, 1], d[:, 0])) / 0.05).astype(np.int64)
+        order = np.lexsort((-np.hypot(d[:, 0], d[:, 1]), az))
+        farthest = order[np.r_[True, az[order][1:] != az[order][:-1]]] if len(order) else order
+        return world[obs], low[farthest], origin
+
     def _resize(self, img: np.ndarray) -> np.ndarray:
         from PIL import Image
         h = int(round(img.shape[0] * self.image_width / img.shape[1]))
