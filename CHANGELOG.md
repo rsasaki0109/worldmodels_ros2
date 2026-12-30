@@ -11,7 +11,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - **`occupancy_bag.launch.py`** (`world_model_viz`): your own rosbag2 and trained head
   in the same RViz view. Topics, frames and rates are found in the bag and the head;
-  compressed images and recordings without `/cmd_vel` work.
+  compressed images and recordings without `/cmd_vel` work. If you update a workspace
+  built with an older version, delete `build/world_model_viz` and
+  `install/world_model_viz` first, or its new node may fail with `StopIteration`.
 - A [pretrained LeJEPA occupancy head](world_model_runtime/README.md#pretrained-head),
   trained on nuScenes and therefore CC BY-NC-SA 4.0 (non-commercial). It is a
   separate download, not part of the packages.

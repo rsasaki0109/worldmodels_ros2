@@ -54,7 +54,8 @@ ros2 launch world_model_viz occupancy_bag.launch.py bag:=scene-0916 rate:=0.5 \
     head:=occupancy_head_lejepa_nuscenes.npz model_id:=lejepa-vits16-pretrain-in1k-f16.gguf
 ```
 
-`rate:=0.5` lets a 4-core CPU keep up with all frames. The `reliable` setting
+`rate:=0.5` lets a 4-core CPU keep up with all frames, if RViz has a GPU to draw
+with (else lower it, or use `rviz:=false`). The `reliable` setting
 above is for a node that gets full-size images: without it, most 1600×900 images
 were lost on the way when we tried it, whatever the CPU. The launch file sends
 small ones and does not need it.
