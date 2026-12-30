@@ -20,8 +20,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Reading a rosbag for training takes much less memory (4.6 to 1.7 GB for 6 minutes
   of a 32-beam LiDAR).
 - Rosbag training on robots whose base frame is above the ground (legged robots):
-  the ground height is measured and the camera model corrected. The head used to
-  look up every cell in the wrong image row.
+  the ground height is measured, or set with `--ground-z`, and the camera model
+  corrected. The head used to look up every cell in the wrong image row.
 - Rosbag training no longer reuses cached labels made with other settings, such as
   another `--camera-stride`, and fits the channel PCA on all recordings instead of
   the first two episodes.
