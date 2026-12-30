@@ -46,6 +46,9 @@ import time
 
 import numpy as np
 
+# this checkout's package, so that training needs neither a colcon build nor ROS
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
 from world_model_py.occupancy_head import OccupancyHead, pooled_iou
 from world_model_py.occupancy_sim import (
     SimConfig, current_occupancy, future_occupancy, rollout_episode, visibility,

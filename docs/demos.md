@@ -1,17 +1,17 @@
 # Demos
 
 All of these run without a GPU, on the `dummy` adapter: a deterministic stand-in
-for a model. The demo with a trained head is in the [main README](../README.md#1-see-a-trained-head-at-work-rviz).
+for a model. Those with ROS need [everything built](install.md). The demo with a trained head is in the [main README](../README.md#1-see-a-trained-head-at-work-rviz).
 
 ## Command line, no ROS
 
 ```bash
 cd world_model_py
-python -m world_model_py.cli list
-python -m world_model_py.cli bench --adapter dummy --out report.html
+python3 -m world_model_py.cli list
+python3 -m world_model_py.cli bench --adapter dummy --out report.html
 # -> report.html with latency p50/p95, throughput, VRAM
 
-python -m world_model_py.cli bench-compare --adapters dummy,remote --out compare.html
+python3 -m world_model_py.cli bench-compare --adapters dummy,remote --out compare.html
 # -> one dashboard comparing adapters; spins a local server to measure the
 #    remote adapter's HTTP overhead (e.g. dummy ~0.6ms vs remote ~11ms p50)
 ```
@@ -22,7 +22,7 @@ A live version of this dashboard is published to GitHub Pages on every push:
 ## ROS 2 runtime
 
 ```bash
-# build
+# in the repository, dependencies installed (install.md)
 colcon build
 source install/setup.bash
 

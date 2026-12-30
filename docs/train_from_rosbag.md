@@ -5,11 +5,12 @@
 `rosbags` library, so no ROS install is needed). It needs no annotation.
 Occupancy at `t + k·dt` is the LiDAR returns 0.3–2.0 m above a local ground
 estimate from the scans around that time, moved into the robot frame at `t`.
-Moving people therefore appear where they really went.
+Moving people therefore appear where they really went. Install the Python packages
+[first](install.md#python-packages-for-training).
 
 ```bash
-pip install rosbags pillow
-python3 world_model_py/test/train_occupancy_head.py --data rosbag \
+# rosbags, pillow and torch in a virtual environment: see install.md
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data rosbag \
     --bags my_run1.bag my_run2/ --grid-cells 48 --grid-res 0.25 --encoder ijepa
 # topics are auto-detected by type; override with --image-topic / --lidar-topic /
 # --odom-topic / --camera-info-topic, or --camera-intrinsics fx,fy,cx,cy when the

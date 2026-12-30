@@ -22,6 +22,9 @@ ros2 launch world_model_bringup monitor_demo.launch.py adapter:=ijepa
 ros2 topic echo /world_model_monitor/anomaly
 ```
 
+Without `adapter:=ijepa` the demo runs on the `dummy` adapter, which only checks the
+wiring: its surprise is constant, so it never raises a flag.
+
 **Validated on real public data** (`test/validate_real_surprise.py`, real
 LeRobot SO-101 footage, scene change measured over each encoder's window —
 1 frame for the image model, the clip for the video model):

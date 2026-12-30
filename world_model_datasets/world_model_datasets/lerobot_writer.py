@@ -17,8 +17,13 @@ import subprocess
 from typing import Dict, Optional
 
 import numpy as np
-import pyarrow as pa
-import pyarrow.parquet as pq
+try:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+except ImportError as e:
+    raise ImportError(
+        'the LeRobot export needs pyarrow: '
+        'pip install --break-system-packages "pyarrow<26"') from e
 
 CODEBASE_VERSION = "v2.1"
 CHUNK = "chunk-000"

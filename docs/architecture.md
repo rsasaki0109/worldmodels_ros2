@@ -99,7 +99,7 @@ load_model("vjepa2", entry="vjepa2_vit_large", device="cuda")  # downloads weigh
 
 ```bash
 # optional extras, not required for dummy/remote or CI:
-pip install "torch" "transformers>=4.40"
+pip install --break-system-packages torch "transformers>=4.40"   # why: install.md
 
 ros2 launch world_model_bringup dummy_runtime.launch.py \
     adapter:=ijepa model_id:=facebook/ijepa_vith14_1k

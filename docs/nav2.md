@@ -15,10 +15,10 @@ ros2 launch world_model_bringup nav2_avoidance_demo.launch.py
 ```
 
 Honest scope: this previews the **costmap layer** logic in RViz; for a **live Nav2
-stack** (loopback sim, not Gazebo) with both plugins loaded:
+stack** (loopback sim, not Gazebo) with both plugins loaded
+([install everything](install.md#everything-nav2-plugins-gazebo-all-demos) first):
 
 ```bash
-sudo apt install ros-jazzy-nav2-loopback-sim   # once
 ros2 launch world_model_bringup nav2_loopback_world_model.launch.py use_rviz:=false
 # optional headless smoke:
 python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/smoke_nav2_loopback.py
