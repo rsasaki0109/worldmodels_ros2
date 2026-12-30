@@ -789,36 +789,41 @@ them both ways:
 - the annotation-free rosbag labels agree with the box-annotated ones: precision
   0.84–0.98 and recall 0.82–0.90 within ±1 cell, both now and at t + 2 s.
 
-**Tried on a real robot: runs end to end, does not predict well yet.** Eight
-recordings (61 minutes) of a walking ANYmal from the
-[GrandTour](https://grand-tour.leggedrobotics.com/) dataset, in streets, a
-university building, a warehouse, rail yards and a building site. They were converted
-to rosbag2 from the Hugging Face release. Four recordings (33 minutes) train, two pick the
-threshold, two are the test:
+**Tried on a real robot: runs end to end, does not predict well yet.** Recordings
+of a walking ANYmal from the [GrandTour](https://grand-tour.leggedrobotics.com/)
+dataset (streets, buildings, forest, snow, rail yards, building sites), converted
+to rosbag2 from the Hugging Face release. LeJEPA heads trained on more and more of
+them, same number of training steps, tested on 5 unseen recordings (36 minutes):
 
-| method | pooled IoU, 2 unseen recordings |
+| trained on | mean IoU, 5 unseen recordings |
 |---|---|
-| `prior` | 0.061 |
-| head on `pixels` | 0.065 |
-| **head on LeJEPA** | **0.098** |
-| ground-truth occupancy now, held constant | 0.481 |
+| `prior` | 0.12 |
+| 4 recordings (34 min) | 0.146 (0.138, 0.153) |
+| 12 recordings (80 min) | 0.162 (one run) |
+| **36 recordings (4 h 20 min)** | **0.191** (0.191, 0.190) |
+| ground-truth occupancy now, held constant | 0.65 |
 
-- The cause is mostly too little variety. On samples from each recording, the
-  LeJEPA head scores 0.24–0.46 on those it was trained on and 0.11–0.15 on the
-  others. Half an hour from four places does not carry over to a new one; record
-  where the robot will work, and hold out a recording to check.
-- One training run, no repeated seeds. Other recordings from both test sites were
-  used for training or threshold selection.
-- The labels themselves line up with people, bikes and hedges in the camera
-  images, checked by eye on a few frames.
+- More recordings help: 36 beat 4 on all five recordings, with both training seeds.
+  The size of the gain varies a lot. One recording went from 0.23 to 0.38, three
+  gained only 0.01–0.02 (seed means).
+- They do not help enough. Tripling the data adds about 0.02, so data alone will
+  not close the gap to 0.65. Do not steer a robot with such a head.
+- For your own robot: record where it will work, and hold out a whole recording to
+  check. On an earlier 4-recording head, samples from the training recordings scored
+  0.24–0.46 and unseen ones 0.11–0.15.
+- Three of the five test recordings are from a site not used in training at all. For
+  the other two, a recording from the same site was.
+- The labels line up with people, bikes and hedges in the camera images, checked by
+  eye on a few frames.
 
-What that run fixed, for any robot:
+What these runs fixed, for any robot:
 
 - Uphill roads were labelled as obstacles. Heights are now measured along gravity,
   and ground may rise up to 15%. This needs an odometry whose z axis points up.
 - A legged robot's base frame is its body, about 0.5 m above the ground, while the
   head takes `z = 0` as the ground. The ground height is now measured from the LiDAR
-  and the camera model corrected (LeJEPA here: 0.094 before, 0.098 after).
+  and the camera model corrected. The log prints it; in undergrowth it can be off by
+  0.2 m, so set it with `--ground-z -0.5` if you know it.
 - Eight recordings did not fit in 15 GB of RAM. They now peak at 5.4 GB; frames go to
   temporary files in the label cache. `--workers 1` needs the least memory.
 
