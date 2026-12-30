@@ -38,6 +38,7 @@ Writes ``<out>/occupancy_head_<encoder>.npz`` (load with
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -289,8 +290,12 @@ class RosbagSource:
 
     def _labels(self, key, b, idx) -> dict:
         g = self.grid
-        path = os.path.join(self.cache, f"{key.replace('#', '_')}_g{g.rows}r{g.resolution}"
-                                        f"_h{self.horizon}.npz")
+        # other frames, another camera or other label settings are other labels
+        from world_model_py import rosbag_occ
+        made_of = hashlib.sha1(b.times[idx].tobytes() + b.camera.P.round(3).tobytes()
+                               + repr((g, self.horizon, self.dt, rosbag_occ.Z_BAND,
+                                       rosbag_occ.MAX_SLOPE, b.topics)).encode()).hexdigest()[:10]
+        path = os.path.join(self.cache, f"{key.replace('#', '_')}_{made_of}.npz")
         if os.path.exists(path):
             with np.load(path) as z:
                 return {k: z[k] for k in z.files}
@@ -486,6 +491,9 @@ def main() -> int:
     # channel PCA from a few training episodes (keeps ~1000-d token maps small)
     pcas = {}
     pca_keys = source.splits["train"][:5 if args.data == "sim" else 2]
+    if args.data == "rosbag":       # a few from all over: the first ones are one place
+        keys = source.splits["train"]
+        pca_keys = [keys[i] for i in np.unique(np.linspace(0, len(keys) - 1, 8).astype(int))]
     if not all(source.splits.values()):
         raise SystemExit(f"empty split: {source.describe()} -- need more data")
     for k, enc in encoders.items():

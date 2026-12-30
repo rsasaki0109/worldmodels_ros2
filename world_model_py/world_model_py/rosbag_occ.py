@@ -309,13 +309,24 @@ class BagOccupancy:
         self._scan_obs = [s[1] for s in scans]
         self._scan_all = [s[2] for s in scans]
         self._scan_origin = [s[3] for s in scans]
+        # The head and the field of view take z = 0 as the ground. A legged robot's
+        # base frame is its body, half a metre up: move the camera model instead.
+        ground = np.array([s[4] for s in scans])
+        self.ground_z = float(np.nanmedian(ground)) if np.isfinite(ground).any() else 0.0
+        if abs(self.ground_z) > 0.1:
+            P = self.camera.P.copy()
+            P[:, 3] += P[:, 2] * self.ground_z
+            self.camera = CameraModel(P=P, width=self.camera.width, height=self.camera.height)
+            log(f"  the ground is at z = {self.ground_z:.2f} m in '{self.base_frame}': "
+                "camera height corrected")
         log(f"  {len(self.frames)} camera frames, {len(self._scan_t)} scans, "
             f"{(t1 - t0) / 1e9:.0f} s, base frame '{self.base_frame}'")
 
     # --- helpers ----------------------------------------------------------------
     def _reduce_scan(self, ts: int, xyz: np.ndarray, robot_radius: float):
         """(world obstacle points near the grid, world end points of the farthest
-        ray per azimuth, sensor origin): all a label needs from one scan."""
+        ray per azimuth, sensor origin, height of the nearby ground below the base
+        frame's origin): all a label needs from one scan."""
         T_wb = self._pose(ts)
         base = transform(self.T_base_lidar, xyz)
         r = np.linalg.norm(base[:, :2], axis=1)
@@ -323,7 +334,10 @@ class BagOccupancy:
         yaw = yaw_of(T_wb[:3, :3])
         c, s = np.cos(yaw), np.sin(yaw)
         level = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]) @ T_wb[:3, :3]
-        hag = height_above_ground(base @ level.T, max_slope=MAX_SLOPE)
+        upright = base @ level.T
+        hag = height_above_ground(upright, max_slope=MAX_SLOPE)
+        near = upright[(hag < 0.1) & (r > robot_radius) & (r < 5.0), 2]
+        ground = float(np.median(near)) if len(near) >= 20 else np.nan
         world = transform(T_wb, base).astype(np.float32)
         obs = (hag > Z_BAND[0]) & (hag < Z_BAND[1]) & (r > robot_radius) & (r < self._reach)
         origin = (T_wb @ self.T_base_lidar)[:3, 3].copy()
@@ -332,7 +346,7 @@ class BagOccupancy:
         az = np.floor(np.degrees(np.arctan2(d[:, 1], d[:, 0])) / 0.05).astype(np.int64)
         order = np.lexsort((-np.hypot(d[:, 0], d[:, 1]), az))
         farthest = order[np.r_[True, az[order][1:] != az[order][:-1]]] if len(order) else order
-        return world[obs], low[farthest], origin
+        return world[obs], low[farthest], origin, ground
 
     def _resize(self, img: np.ndarray) -> np.ndarray:
         from PIL import Image
