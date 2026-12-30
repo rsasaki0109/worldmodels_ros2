@@ -125,6 +125,8 @@ class OccupancyHead:
     dilations: tuple = ()          # per layer; empty -> all 1
     prev_offsets: tuple = (1,)     # earlier frames used, in frames back
     frame_dt: float = 0.0          # s per frame of prev_offsets (0: unknown)
+    ground_z: float = 0.0          # ground height in the robot's base frame, for viewers;
+                                   # ``camera`` already has the ground at z = 0
 
     _tables: dict = field(init=False, default_factory=dict, repr=False)
 
@@ -315,6 +317,7 @@ class OccupancyHead:
             "threshold": np.float32(self.threshold), "n_layers": np.int32(len(self.layers)),
             "dilations": np.int32(self.dilations),
             "prev_offsets": np.int32(self.prev_offsets), "frame_dt": np.float32(self.frame_dt),
+            "ground_z": np.float32(self.ground_z),
         }
         for i, (W, b) in enumerate(self.layers):
             flat[f"W{i}"] = W
@@ -337,6 +340,7 @@ class OccupancyHead:
             dilations=tuple(z["dilations"].tolist()) if "dilations" in z else (),
             prev_offsets=tuple(z["prev_offsets"].tolist()) if "prev_offsets" in z else (1,),
             frame_dt=float(z["frame_dt"]) if "frame_dt" in z else 0.0,
+            ground_z=float(z["ground_z"]) if "ground_z" in z else 0.0,
         )
 
     # --- training (torch, GPU; weights stored as numpy) --------------------------

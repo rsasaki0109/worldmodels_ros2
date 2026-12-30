@@ -230,6 +230,8 @@ class RosbagSource:
         for b in self.bags:
             b.frames = np.load(b.frames, mmap_mode="r")
         self.camera = self.bags[0].camera
+        z = self.bags[0].ground_z
+        self.ground_z = z if abs(z) > 0.1 else 0.0      # as in the camera model
         for b in self.bags[1:]:
             if not np.allclose(b.camera.P, self.camera.P, rtol=0.05, atol=2.0):
                 log(f"  WARNING: {b.name} camera differs from {self.bags[0].name}; "
@@ -550,6 +552,7 @@ def main() -> int:
             origin=source.origin, heights=source.heights, dt=source.dt, hidden=args.hidden,
             dilations=source.dilations, epochs=args.epochs, device=device, log=log,
             prev_offsets=args.prev_offsets, frame_dt=frame_dt(source))
+        head.ground_z = getattr(source, "ground_z", 0.0)
         thr = head.calibrate(va["z"][name], va["zp"][name], va["ego"], va["target"], va["mask"])
         log(f"  trained in {time.time() - t0:.1f}s, threshold {thr:.2f}")
         proba = predict(head, te, name)
