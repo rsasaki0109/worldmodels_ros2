@@ -38,6 +38,7 @@ Writes ``<out>/occupancy_head_<encoder>.npz`` (load with
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -195,8 +196,9 @@ class RosbagSource:
 
     def __init__(self, args):
         import glob
+        import tempfile
+        from concurrent.futures import ProcessPoolExecutor
         from world_model_py.occupancy_labels import BevGrid
-        from world_model_py.rosbag_occ import BagOccupancy
 
         self.args = args
         paths = []
@@ -210,28 +212,31 @@ class RosbagSource:
         self.resolution, self.origin, self.dt = res, self.grid.origin, 0.5
         self.horizon = min(args.horizon, 4)
         self.heights, self.dilations = (0.0, 0.5, 1.0), (1, 2, 4)
-        self.bags = [BagOccupancy(p, self.grid, horizon=self.horizon, dt=self.dt,
-                                  image_width=args.image_width, image_topic=args.image_topic,
-                                  camera_info_topic=args.camera_info_topic,
-                                  lidar_topic=args.lidar_topic, odom_topic=args.odom_topic,
-                                  camera_stride=args.camera_stride,
-                                  intrinsics=([float(v) for v in args.camera_intrinsics.split(",")]
-                                              if args.camera_intrinsics else None),
-                                  camera_frame=args.camera_frame, log=log) for p in paths]
+        self.cache = args.cache or os.path.join(args.out, "rosbag_cache")
+        os.makedirs(self.cache, exist_ok=True)
+        # One process per bag: it labels the bag, drops the scans and leaves the frames
+        # on disk (deleted at exit), as many bags would not fit in memory together.
+        self._tmp = tempfile.TemporaryDirectory(prefix="frames_", dir=self.cache)
+        self._frames_dir = self._tmp.name
+        workers = max(1, min(args.workers, len(paths)))
+        if workers == 1:
+            loaded = [self._load(p) for p in paths]
+        else:
+            tmp, self._tmp = self._tmp, None        # the workers must not delete it
+            with ProcessPoolExecutor(workers, max_tasks_per_child=1) as pool:
+                loaded = list(pool.map(self._load, paths))
+            self._tmp = tmp
+        self.bags = [b for b, _ in loaded]
+        for b in self.bags:
+            b.frames = np.load(b.frames, mmap_mode="r")
         self.camera = self.bags[0].camera
         for b in self.bags[1:]:
             if not np.allclose(b.camera.P, self.camera.P, rtol=0.05, atol=2.0):
                 log(f"  WARNING: {b.name} camera differs from {self.bags[0].name}; "
                     "the head stores one camera model")
         # episodes: (bag index, segment) over the valid frames
-        self.segments = {}
-        for bi, b in enumerate(self.bags):
-            vi = b.valid_indices()
-            if len(vi) == 0:
-                continue
-            seg = ((b.times[vi] - b.times[vi[0]]) // int(args.segment_s * 1e9)).astype(int)
-            for k in np.unique(seg):
-                self.segments[f"{b.name}#{k:03d}"] = (bi, vi[seg == k])
+        self.segments = {key: (bi, idx) for bi, (_, segments) in enumerate(loaded)
+                         for key, idx in segments.items()}
         keys = sorted(self.segments)
         if len(self.bags) >= 4:
             names = sorted({b.name for b in self.bags})
@@ -242,8 +247,33 @@ class RosbagSource:
             pick = lambda r: [k for i, k in enumerate(keys)
                               if (r == "test") == (i % 8 == 0) and (r == "val") == (i % 8 == 4)]
         self.splits = {r: pick(r) for r in ("train", "val", "test")}
-        self.cache = args.cache or os.path.join(args.out, "rosbag_cache")
-        os.makedirs(self.cache, exist_ok=True)
+
+    def _load(self, path):
+        """(bag, {episode: its valid frames}), with every episode's labels cached."""
+        from world_model_py.rosbag_occ import BagOccupancy
+
+        args = self.args
+        b = BagOccupancy(path, self.grid, horizon=self.horizon, dt=self.dt,
+                         image_width=args.image_width, image_topic=args.image_topic,
+                         camera_info_topic=args.camera_info_topic,
+                         lidar_topic=args.lidar_topic, odom_topic=args.odom_topic,
+                         camera_stride=args.camera_stride,
+                         intrinsics=([float(v) for v in args.camera_intrinsics.split(",")]
+                                     if args.camera_intrinsics else None),
+                         camera_frame=args.camera_frame, log=log)
+        vi = b.valid_indices()
+        segments = {}
+        if len(vi):
+            seg = ((b.times[vi] - b.times[vi[0]]) // int(args.segment_s * 1e9)).astype(int)
+            segments = {f"{b.name}#{k:03d}": vi[seg == k] for k in np.unique(seg)}
+        for key, idx in segments.items():
+            self._labels(key, b, idx)
+        b.drop_scans()
+        path = os.path.join(self._frames_dir, f"{b.name}_{abs(hash(str(path)))}.npy")
+        np.save(path, np.stack(b.frames))
+        b.frames = path
+        log(f"  {b.name}: {len(vi)} samples labelled")
+        return b, segments
 
     def describe(self) -> str:
         g = self.grid
@@ -252,14 +282,23 @@ class RosbagSource:
                 f"episodes train/val/test={[len(v) for v in self.splits.values()]}")
 
     def labels(self, key) -> dict:
+        return self._labels(key, *self._bag_of(key))
+
+    def _bag_of(self, key):
+        bi, idx = self.segments[key]
+        return self.bags[bi], idx
+
+    def _labels(self, key, b, idx) -> dict:
         g = self.grid
-        path = os.path.join(self.cache, f"{key.replace('#', '_')}_g{g.rows}r{g.resolution}"
-                                        f"_h{self.horizon}.npz")
+        # other frames, another camera or other label settings are other labels
+        from world_model_py import rosbag_occ
+        made_of = hashlib.sha1(b.times[idx].tobytes() + b.camera.P.round(3).tobytes()
+                               + repr((g, self.horizon, self.dt, rosbag_occ.Z_BAND,
+                                       rosbag_occ.MAX_SLOPE, b.topics)).encode()).hexdigest()[:10]
+        path = os.path.join(self.cache, f"{key.replace('#', '_')}_{made_of}.npz")
         if os.path.exists(path):
             with np.load(path) as z:
                 return {k: z[k] for k in z.files}
-        bi, idx = self.segments[key]
-        b = self.bags[bi]
         lab = {"ts": idx,
                "ego": np.stack([b.ego_command(i) for i in idx]),
                "target": np.stack([b.future_occupancy(i) for i in idx]),
@@ -275,7 +314,7 @@ class RosbagSource:
         # earlier frames reach back max(prev_offsets) (clipped at the bag start;
         # build_split drops samples without enough history)
         lo = max(0, int(lab["ts"].min()) - max(self.args.prev_offsets))
-        frames = np.stack(self.bags[bi].frames[lo: int(lab["ts"].max()) + 1])
+        frames = np.array(self.bags[bi].frames[lo: int(lab["ts"].max()) + 1])
         return {**lab, "ts": lab["ts"] - lo, "frames": frames}
 
     def frames(self, key):
@@ -395,6 +434,8 @@ def main() -> int:
     ap.add_argument("--sample-stride", type=int, default=1,
                     help="train/score every Nth frame (history still uses every frame)")
     ap.add_argument("--segment-s", type=float, default=20.0, help="rosbag: episode length")
+    ap.add_argument("--workers", type=int, default=min(3, os.cpu_count() or 1),
+                    help="rosbag: bags read at the same time (about 2 GB of RAM each)")
     ap.add_argument("--grid-cells", type=int, default=48, help="rosbag: BEV cells per side")
     ap.add_argument("--grid-res", type=float, default=0.25, help="rosbag: metres per cell")
     ap.add_argument("--nuscenes-root", default=os.environ.get("NUSCENES_ROOT", ""))
@@ -450,6 +491,9 @@ def main() -> int:
     # channel PCA from a few training episodes (keeps ~1000-d token maps small)
     pcas = {}
     pca_keys = source.splits["train"][:5 if args.data == "sim" else 2]
+    if args.data == "rosbag":       # a few from all over: the first ones are one place
+        keys = source.splits["train"]
+        pca_keys = [keys[i] for i in np.unique(np.linspace(0, len(keys) - 1, 8).astype(int))]
     if not all(source.splits.values()):
         raise SystemExit(f"empty split: {source.describe()} -- need more data")
     for k, enc in encoders.items():

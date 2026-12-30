@@ -183,8 +183,32 @@ def test_slopes_and_a_pitching_robot_are_not_obstacles(bag, slope, pitch):
     original, bag._pose = bag._pose, lambda ts: T_wb
     try:
         inv = np.linalg.inv(T_wb @ bag.T_base_lidar)
-        obs, _, _ = bag._reduce_scan(0, world @ inv[:3, :3].T + inv[:3, 3], robot_radius=0.5)
+        obs, *_ = bag._reduce_scan(0, world @ inv[:3, :3].T + inv[:3, 3], robot_radius=0.5)
     finally:
         bag._pose = original
     assert len(obs) > 100
     np.testing.assert_allclose(obs[:, 0], 5.0, atol=1e-3)
+
+
+def test_ground_below_the_base_frame_is_measured(tmp_path, monkeypatch):
+    """A legged robot's base frame is its body: the camera model must still have
+    the ground at z = 0."""
+    from world_model_py import rosbag_occ
+    from world_model_py.rosbag_occ import BagOccupancy
+    path = tmp_path / "flat"
+    _make_bag(path, duration=3.0)
+    flat = BagOccupancy(path, GRID, image_width=64)
+    assert abs(flat.ground_z) < 0.1
+
+    lookup = rosbag_occ.TfTree.lookup
+
+    def raised(self, target, source):          # same robot, base frame 0.5 m higher
+        T = lookup(self, target, source).copy()
+        T[2, 3] -= 0.5
+        return T
+
+    monkeypatch.setattr(rosbag_occ.TfTree, "lookup", raised)
+    body = BagOccupancy(path, GRID, image_width=64)
+    assert body.ground_z == pytest.approx(flat.ground_z - 0.5, abs=0.02)
+    pts = np.array([[4.0, 0.5, 0.0], [6.0, -1.0, 1.0]])
+    np.testing.assert_allclose(body.camera.project(pts)[:2], flat.camera.project(pts)[:2], atol=0.6)
