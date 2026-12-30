@@ -137,6 +137,9 @@ def main(args=None) -> None:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
+    except Exception:
+        if rclpy.ok():      # not just interrupted by the shutdown (Ctrl-C in a launch)
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():
