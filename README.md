@@ -117,7 +117,13 @@ ros2 launch world_model_viz occupancy_demo.launch.py       # rviz:=false on head
 2 s ahead (higher). White dots are the LiDAR of the same moment, for comparison
 only; the model does not see them.</sub>
 
-@@NUM@@
+Look for the pedestrians: their cells lean towards where they are walking. On the
+5-minute recording this clip is from, which the head was not trained on, it
+reaches a mean IoU of 0.58 on visible cells (0.08 for a fixed average map). It
+still misses some pedestrians, mostly close or far ones, and the solid block
+behind the left wall is space the camera cannot see: ignore it. The clip was
+chosen for its many crossings. This is a simulated world and a head made for it;
+for a real robot, [train on your own rosbag](#your-own-robot-train-from-a-rosbag).
 
 ### 2. Standalone CLI (no ROS needed)
 

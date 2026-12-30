@@ -64,4 +64,4 @@ def test_occupancy_demo():
         total += ok.sum()
     print(f"{len(grids)} grids, {hit / total:.2f} of the LiDAR points in predicted cells")
     # walls, crates and people: a head or camera mix-up would leave most outside
-    assert total > 1000 and hit / total > 0.4
+    assert total > 1000 and hit / total > 0.5

@@ -2,14 +2,20 @@
 
 Writes ``world_model_viz/demo/gz_crossing``, which
 ``world_model_viz/launch/occupancy_demo.launch.py`` plays: the camera frames
-as raw images at the rate the head was trained at (``--camera-stride``), so playing it needs no image_transport
-plugin, the ego input as ``/cmd_vel``, the LiDAR scan nearest to each frame (only
-to compare the predictions with) and the sensor mounts. Needs ROS 2 (rosbag2_py)
-and ``pip install rosbags pillow``.
+as raw images (playing them needs no image_transport plugin), the ego input as
+``/cmd_vel``, the LiDAR scan nearest to each frame (only to compare the
+predictions with) and the camera mount. Needs ROS 2 (rosbag2_py) and
+``pip install rosbags pillow``.
 
     python3 world_model_py/test/build_occupancy_demo_bag.py --bag /data/gz/run0 --start 174
 
-Take the clip from a bag the head was not trained on.
+Take the clip from a bag the head was not trained on. The bundled head
+(``world_model_viz/demo/occupancy_head_gz.npz``) was trained on run1 and run3,
+with run2 for validation and run0 held out:
+
+    python3 world_model_py/test/train_occupancy_head.py --data rosbag \\
+        --bags /data/gz/run0 /data/gz/run1 /data/gz/run2 /data/gz/run3 \\
+        --encoder pixels --camera-stride 1 --prev-offsets 1,2,4 --sample-stride 2
 """
 from __future__ import annotations
 
