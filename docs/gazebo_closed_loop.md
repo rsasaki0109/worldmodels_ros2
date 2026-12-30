@@ -99,11 +99,17 @@ a pedestrian will occupy 1.5 s ahead that the head predicts.
   - The same baseline gave 23 contacts in the earlier run, so run-to-run
     spread is as large as these effects.
 
+First [install everything and the Python packages for
+training](install.md#everything-nav2-plugins-gazebo-all-demos).
+
 ```bash
-# world + data collection (headless; CPU only)
-ros2 launch world_model_bringup gz_crossing.launch.py record:=/data/gz/run0 drive:=300 seed:=0
+# world + data collection: four drives of 5 minutes (headless; CPU only)
+mkdir -p ~/gz
+for i in 0 1 2 3; do
+    ros2 launch world_model_bringup gz_crossing.launch.py record:=$HOME/gz/run$i drive:=300 seed:=$i
+done
 ~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data rosbag \
-    --bags /data/gz/run0 /data/gz/run1 /data/gz/run2 /data/gz/run3 --encoder pixels --out gz_head
+    --bags ~/gz/run0 ~/gz/run1 ~/gz/run2 ~/gz/run3 --encoder pixels --out gz_head
 # closed loop: baseline vs + WorldModelLayer / + WorldModelTimeCritic, same seeds
 python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \
     --episodes 15 --conditions baseline,wm_lethal,wm,wm_critic --head gz_head/occupancy_head_pixels.npz \

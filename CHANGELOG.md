@@ -25,6 +25,10 @@ The README is now an overview; the details, results included, moved to `docs/`.
 ### Fixed
 - `rosdep install` works without `--skip-keys`: `python3-pyarrow`, which has no rosdep
   key, is no longer in `package.xml`. The LeRobot export says how to install it.
+- `gz_crossing.launch.py record:=…` recorded no camera images when
+  `compressed_image_transport` was not installed. It and other undeclared dependencies
+  are in `package.xml` now, and the launch stops if the recorder or the image
+  compressor does.
 - `monitor_demo.launch.py` published nothing: the camera and the monitor used different
   topics.
 - The LeRobot export reads `CompressedImage` topics; it used to stop with an error.
