@@ -495,12 +495,14 @@ def main() -> int:
 
     # channel PCA from a few training episodes (keeps ~1000-d token maps small)
     pcas = {}
+    if not all(source.splits.values()):
+        hint = ("; fewer than 4 bags are cut into --segment-s episodes, and 5 are needed: "
+                "record about 2 minutes, or lower --segment-s" if args.data == "rosbag" else "")
+        raise SystemExit(f"empty split: {source.describe()} -- need more data{hint}")
     pca_keys = source.splits["train"][:5 if args.data == "sim" else 2]
     if args.data == "rosbag":       # a few from all over: the first ones are one place
         keys = source.splits["train"]
         pca_keys = [keys[i] for i in np.unique(np.linspace(0, len(keys) - 1, 8).astype(int))]
-    if not all(source.splits.values()):
-        raise SystemExit(f"empty split: {source.describe()} -- need more data")
     for k, enc in encoders.items():
         sample = np.concatenate([encode(enc, source.frames(key), args.batch) for key in pca_keys])
         pcas[k] = OccupancyHead.fit_channel_pca(sample, channels=args.channels)

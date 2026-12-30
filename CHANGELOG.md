@@ -6,6 +6,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+The README is now an overview; the details, results included, moved to `docs/`.
+
 ### Added
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
