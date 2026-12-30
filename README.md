@@ -789,14 +789,42 @@ them both ways:
 - the annotation-free rosbag labels agree with the box-annotated ones: precision
   0.84–0.98 and recall 0.82–0.90 within ±1 cell, both now and at t + 2 s.
 
-**Checked on a real robot.** The labels were also checked by eye on a walking
-ANYmal in a Zurich street, from the
-[GrandTour](https://grand-tour.leggedrobotics.com/) dataset converted to a
-rosbag2: people, bikes and hedges line up with the camera image. That recording
-showed uphill roads labelled as obstacles, now fixed: heights are measured along
-gravity, and ground may rise up to 15%. This needs an odometry whose z axis
-points up. A 6-minute recording with a 32-beam LiDAR takes 1.7 GB of RAM (it took
-4.6 GB).
+**Tried on a real robot: runs end to end, does not predict well yet.** Eight
+recordings (66 minutes) of a walking ANYmal from the
+[GrandTour](https://grand-tour.leggedrobotics.com/) dataset, in streets, a
+university building, a warehouse, rail yards and a building site. They were converted
+to rosbag2 from the Hugging Face release. Four recordings train, two pick the
+threshold, two are the test:
+
+| method | pooled IoU, 2 unseen recordings |
+|---|---|
+| `prior` | 0.061 |
+| head on `pixels` | 0.065 |
+| **head on LeJEPA** | **0.098** |
+| ground-truth occupancy now, held constant | 0.481 |
+
+- The cause is mostly too little variety. On samples from each recording, the
+  LeJEPA head scores 0.24–0.46 on those it was trained on and 0.11–0.15 on the
+  others. An hour from a few places does not carry over to a new one; record
+  where the robot will work, and hold out a recording to check.
+- One training run, no repeated seeds. Other recordings from both test sites were
+  used for training or threshold selection.
+- The labels themselves line up with people, bikes and hedges in the camera
+  images, checked by eye on a few frames.
+
+What that run fixed, for any robot:
+
+- Uphill roads were labelled as obstacles. Heights are now measured along gravity,
+  and ground may rise up to 15%. This needs an odometry whose z axis points up.
+- A legged robot's base frame is its body, about 0.5 m above the ground, while the
+  head takes `z = 0` as the ground. The ground height is now measured from the LiDAR
+  and the camera model corrected.
+- Eight recordings did not fit in 15 GB of RAM. They now peak at 5.4 GB; frames go to
+  temporary files in the label cache. `--workers 1` needs the least memory.
+
+GrandTour data is by Frey, Tuna et al.
+([arXiv:2602.18164](https://arxiv.org/abs/2602.18164)), CC BY-SA 4.0. No data or
+trained head from it is included here.
 
 (SCAND, CC0, was the first candidate. Its bags carry no `CameraInfo` and no
 sensor TF, and some carry only raw Velodyne packets, so it would need its own

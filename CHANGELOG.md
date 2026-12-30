@@ -19,6 +19,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   by a pitching robot, as obstacles. Retrain heads made from such recordings.
 - Reading a rosbag for training takes much less memory (4.6 to 1.7 GB for 6 minutes
   of a 32-beam LiDAR).
+- Rosbag training on robots whose base frame is above the ground (legged robots):
+  the ground height is measured and the camera model corrected. The head used to
+  look up every cell in the wrong image row.
+- Rosbag training no longer reuses cached labels made with other settings, such as
+  another `--camera-stride`, and fits the channel PCA on all recordings instead of
+  the first two episodes.
+- Training on many rosbags reads them in parallel (`--workers`) and keeps frames on
+  disk: eight recordings (66 minutes) peak at 5.4 GB of RAM.
 - `occupancy_marker_node` no longer prints a traceback when its launch is stopped.
 
 ## [0.7.3] - 2026-12-29
