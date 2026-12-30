@@ -808,6 +808,12 @@ them, same number of training steps, tested on 5 unseen recordings (36 minutes):
   gained only 0.01–0.02 (seed means).
 - They do not help enough. Tripling the data adds about 0.02, so data alone will
   not close the gap to 0.65. Do not steer a robot with such a head.
+- With a LiDAR on the robot, use its map directly. Giving the current LiDAR map to the
+  head as an extra input scores 0.653, against 0.646 for holding that map constant
+  and 0.652 for a head on the map without the camera (two seeds each; an experiment,
+  not in the package). Little moves in most of these recordings: in four of the five,
+  most cells the held map gets wrong are off by one 25 cm cell. A busy street is
+  the exception, with 30% of the occupied cells more than one cell away after 2 s.
 - For your own robot: record where it will work, and hold out a whole recording to
   check. On an earlier 4-recording head, samples from the training recordings scored
   0.24–0.46 and unseen ones 0.11–0.15.
