@@ -769,6 +769,21 @@ python3 world_model_py/test/train_occupancy_head.py --data rosbag \
 # bag has no CameraInfo
 ```
 
+Then look at the trained head on a recording, best one it was not trained on:
+
+```bash
+ros2 launch world_model_viz occupancy_bag.launch.py \
+    bag:=my_run2_ros2 head:=occ_out/occupancy_head_pixels.npz
+```
+
+It finds the topics, base frame and frame spacing itself, decodes and resizes the
+images, computes the ego motion from the odometry, and opens the same RViz view as the
+[demo](#1-see-a-trained-head-at-work-rviz). `ros2 launch … --show-args` lists the
+overrides. It plays rosbag2 only: convert a ROS 1 `.bag` with `rosbags-convert`. A head
+on a JEPA also needs `model_id:=FILE.gguf` and the
+[JEPA build](world_model_runtime/README.md); heads on I-JEPA from PyTorch
+(`--encoder ijepa`) do not run here.
+
 What the bag needs:
 
 - a camera (`Image` or `CompressedImage`) and its `CameraInfo`;

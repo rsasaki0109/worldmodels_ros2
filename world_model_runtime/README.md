@@ -43,25 +43,21 @@ ros2 run world_model_runtime occupancy_node --ros-args \
 ```
 
 To feed it a scene it was not trained on, get `v1.0-mini` from nuScenes (free,
-needs an account), turn a scene into a bag, and play it. Run each `ros2` and
-`rviz2` command in its own terminal, with the workspace sourced:
+needs an account), turn a scene into a bag, and play it:
 
 ```bash
 pip install rosbags pillow
 PYTHONPATH=world_model_py python3 world_model_py/test/nuscenes_to_rosbag.py \
     --nuscenes-root /data/nuscenes --scene scene-0916 --out scene-0916
 
-ros2 run image_transport republish --ros-args -p in_transport:=compressed -p out_transport:=raw \
-    -r in/compressed:=/CAM_FRONT/image_raw/compressed -r out:=/image
-ros2 run world_model_viz occupancy_marker_node --ros-args -p threshold:=50
-rviz2 -d install/world_model_viz/share/world_model_viz/rviz/imagination.rviz   # zoom out: 24 m
-ros2 bag play scene-0916 -r 0.5                                                # needs /cmd_vel, in the bag
+ros2 launch world_model_viz occupancy_bag.launch.py bag:=scene-0916 rate:=0.5 \
+    head:=occupancy_head_lejepa_nuscenes.npz model_id:=lejepa-vits16-pretrain-in1k-f16.gguf
 ```
 
-`-r 0.5` lets a 4-core CPU keep up with all frames. Without the `reliable`
-setting, most of these 1600×900 images were lost on the way to the node when we
-tried it, whatever the CPU. `republish` needs
-`ros-$ROS_DISTRO-compressed-image-transport`.
+`rate:=0.5` lets a 4-core CPU keep up with all frames. The `reliable` setting
+above is for a node that gets full-size images: without it, most 1600×900 images
+were lost on the way when we tried it, whatever the CPU. The launch file sends
+small ones and does not need it.
 
 What to expect, as IoU on visible cells (the prior is one fixed map, the average
 of the training scenes):

@@ -265,10 +265,12 @@ def test_head_with_several_earlier_frames(tmp_path):
     with pytest.raises(ValueError):
         head.predict_proba(fmap, [a, b], ego=[0.5, 0.0])                                # wrong count
     head.frame_dt = 0.1
+    head.ground_z = -0.5
     path = str(tmp_path / "multi.npz")
     head.save(path)
     back = OccupancyHead.load(path)
     assert back.prev_offsets == (1, 2, 4) and back.frame_dt == pytest.approx(0.1)
+    assert back.ground_z == -0.5
     assert np.allclose(back.predict_proba(fmap, [a, b, c], [0.5, 0.0]), p, atol=1e-5)
 
 
@@ -277,7 +279,7 @@ def test_heads_saved_before_prev_offsets_still_load(tmp_path):
     path = str(tmp_path / "old.npz")
     head.save(path)
     with np.load(path) as z:
-        old = {k: z[k] for k in z.files if k not in ("prev_offsets", "frame_dt")}
+        old = {k: z[k] for k in z.files if k not in ("prev_offsets", "frame_dt", "ground_z")}
     np.savez(path, **old)
     back = OccupancyHead.load(path)
     assert back.prev_offsets == (1,) and back.in_channels == head.in_channels
