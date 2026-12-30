@@ -102,7 +102,7 @@ a pedestrian will occupy 1.5 s ahead that the head predicts.
 ```bash
 # world + data collection (headless; CPU only)
 ros2 launch world_model_bringup gz_crossing.launch.py record:=/data/gz/run0 drive:=300 seed:=0
-python3 world_model_py/test/train_occupancy_head.py --data rosbag \
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data rosbag \
     --bags /data/gz/run0 /data/gz/run1 /data/gz/run2 /data/gz/run3 --encoder pixels --out gz_head
 # closed loop: baseline vs + WorldModelLayer / + WorldModelTimeCritic, same seeds
 python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \

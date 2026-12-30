@@ -39,8 +39,9 @@ check their licence: I-JEPA's weights are non-commercial.
 Train the head on the same file, so that it sees the same features:
 
 ```bash
-pip install cpp-jepa
-python3 world_model_py/test/train_occupancy_head.py --encoder lejepa \
+# in the virtual environment of docs/install.md
+~/wm_venv/bin/pip install cpp-jepa
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --encoder lejepa \
     --model-id lejepa-vits16-pretrain-in1k-f16.gguf --out occ_out
 ```
 

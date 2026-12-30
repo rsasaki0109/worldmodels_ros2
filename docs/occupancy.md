@@ -34,8 +34,8 @@ visible at the observation time. Train on Colab (free T4 is enough) with
 or locally:
 
 ```bash
-python3 world_model_py/test/train_occupancy_head.py --encoder pixels   # CPU, ~10 min
-WM_DEVICE=cuda python3 world_model_py/test/train_occupancy_head.py --encoder ijepa
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --encoder pixels   # CPU, ~10 min
+WM_DEVICE=cuda ~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --encoder ijepa
 ```
 
 Held-out pooled IoU (visible cells, 16×16 grid @ 0.5 m, dt 0.2 s), GPU-free
@@ -70,7 +70,7 @@ built from the dataset's own LiDAR and 3D boxes by `world_model_py.occupancy_lab
 
 ```bash
 # nuScenes v1.0-mini (public, ~4 GB; register + accept the terms at nuscenes.org)
-python3 world_model_py/test/train_occupancy_head.py --data nuscenes \
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data nuscenes \
     --nuscenes-root /data/nuscenes --encoder pixels        # or ijepa on a GPU
 ```
 

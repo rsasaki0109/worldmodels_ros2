@@ -46,8 +46,8 @@ To feed it a scene it was not trained on, get `v1.0-mini` from nuScenes (free,
 needs an account), turn a scene into a bag, and play it:
 
 ```bash
-pip install rosbags pillow
-PYTHONPATH=world_model_py python3 world_model_py/test/nuscenes_to_rosbag.py \
+# in the virtual environment of docs/install.md
+PYTHONPATH=world_model_py ~/wm_venv/bin/python world_model_py/test/nuscenes_to_rosbag.py \
     --nuscenes-root /data/nuscenes --scene scene-0916 --out scene-0916
 
 ros2 launch world_model_viz occupancy_bag.launch.py bag:=scene-0916 rate:=0.5 \

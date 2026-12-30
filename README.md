@@ -22,15 +22,20 @@ Images: [nuScenes](https://www.nuscenes.org/) © Motional; this video is
 Camera topics or a rosbag2 go in. Typed ROS 2 messages come out: future
 occupancy for the Nav2 costmap and controllers, imagined futures for RViz and
 Foxglove, and a surprise score for anomaly monitoring. Try it with no GPU, no
-robot, no download and no Gazebo or Nav2 (ROS 2 Jazzy with RViz):
+robot, no download and no Gazebo or Nav2, on Ubuntu 24.04 with
+[ROS 2 Jazzy desktop](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html)
+and `ros-dev-tools`:
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+git clone https://github.com/rsasaki0109/worldmodels_ros2 && cd worldmodels_ros2
 colcon build --packages-up-to world_model_viz && source install/setup.bash
 ros2 launch world_model_viz occupancy_demo.launch.py
 ```
 
 It loops a bundled 20 s Gazebo recording through the C++ node and a head trained
 on other recordings of that world: [what you see](#1-see-a-trained-head-at-work-rviz).
+The Nav2 parts and training need a few more packages: [install guide](docs/install.md).
 
 ## What you can do with it
 
@@ -98,8 +103,9 @@ recordings are, so the printed score looks better than it will be in a new place
 
 ```bash
 # 1. train; needs PyTorch, runs on a CPU with the pixels encoder
-pip install rosbags pillow torch
-python3 world_model_py/test/train_occupancy_head.py --data rosbag \
+sudo apt install python3-venv
+python3 -m venv ~/wm_venv && ~/wm_venv/bin/pip install rosbags pillow torch
+~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data rosbag \
     --bags my_run1 my_run2 --grid-cells 48 --grid-res 0.25 --encoder pixels --out occ_out
 
 # 2. look at the result in RViz, on a rosbag2 it was not trained on
@@ -126,7 +132,8 @@ three compiled plugins read it:
 | [`world_model_mppi_critics`](world_model_mppi_critics/README.md) | scores MPPI trajectories, comparing each point with the prediction for that moment |
 
 ```bash
-ros2 launch world_model_bringup nav2_avoidance_demo.launch.py   # preview in RViz, no Nav2 needed
+# preview in RViz, without running Nav2; build everything first (docs/install.md)
+ros2 launch world_model_bringup nav2_avoidance_demo.launch.py
 ```
 
 ![World Model predicted occupancy steers around the lethal union](docs/nav2_avoidance.gif)
@@ -152,6 +159,7 @@ Gazebo](docs/gazebo_closed_loop.md)
 
 ## Documentation
 
+- [Install](docs/install.md)
 - [Demos](docs/demos.md)
 - [Train from your own rosbag](docs/train_from_rosbag.md)
 - [Future occupancy: how the head works, nuScenes results](docs/occupancy.md)

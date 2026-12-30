@@ -3,6 +3,7 @@
 Turn a recording into a LeRobot-compatible dataset — **no GPU**. The image
 topic is the master clock; state/action are nearest-neighbour joined to each
 frame (header stamp when present) and matches outside `--tol-ms` are dropped.
+It needs `ffmpeg` and `pyarrow` ([install](install.md#optional-parts)).
 
 ```bash
 ros2 run world_model_datasets export_lerobot \

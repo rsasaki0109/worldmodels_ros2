@@ -10,7 +10,7 @@ adapters, consumers, datasets, viz) are especially welcome.
 ROS 2 Jazzy + Python 3.12.
 
 ```bash
-# from the workspace root
+# in the repository, dependencies installed as in docs/install.md
 colcon build
 source install/setup.bash
 colcon test && colcon test-result --verbose

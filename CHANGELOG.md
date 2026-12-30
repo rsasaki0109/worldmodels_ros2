@@ -7,6 +7,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 The README is now an overview; the details, results included, moved to `docs/`.
+`docs/install.md` is new, tested from an empty Ubuntu 24.04.
 
 ### Added
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
@@ -22,6 +23,9 @@ The README is now an overview; the details, results included, moved to `docs/`.
 - `test/nuscenes_to_rosbag.py` also writes `/cmd_vel`, the head's ego input.
 
 ### Fixed
+- `rosdep install` works without `--skip-keys`: `python3-pyarrow`, which has no rosdep
+  key, is no longer in `package.xml`. The LeRobot export says how to install it.
+- `train_occupancy_head.py` runs from a checkout, without building `world_model_py`.
 - Training labels from a rosbag no longer mark uphill roads, or level ground seen
   by a pitching robot, as obstacles. Retrain heads made from such recordings.
 - Reading a rosbag for training takes much less memory (4.6 to 1.7 GB for 6 minutes
