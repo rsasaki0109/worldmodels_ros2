@@ -25,6 +25,9 @@ The README is now an overview; the details, results included, moved to `docs/`.
 ### Fixed
 - `rosdep install` works without `--skip-keys`: `python3-pyarrow`, which has no rosdep
   key, is no longer in `package.xml`. The LeRobot export says how to install it.
+- `monitor_demo.launch.py` published nothing: the camera and the monitor used different
+  topics.
+- The LeRobot export reads `CompressedImage` topics; it used to stop with an error.
 - `train_occupancy_head.py` runs from a checkout, without building `world_model_py`.
 - Training labels from a rosbag no longer mark uphill roads, or level ground seen
   by a pitching robot, as obstacles. Retrain heads made from such recordings.

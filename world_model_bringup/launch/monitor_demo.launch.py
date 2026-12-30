@@ -20,6 +20,7 @@ def generate_launch_description() -> LaunchDescription:
         package="world_model_py",
         executable="camera_sim",
         name="camera_sim",
+        remappings=[("image", "/camera_sim/image")],
         output="screen",
     )
     monitor = Node(

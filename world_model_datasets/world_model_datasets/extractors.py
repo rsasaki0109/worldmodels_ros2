@@ -8,6 +8,7 @@ declared topic types.
 """
 from __future__ import annotations
 
+import io
 from typing import Optional
 
 import numpy as np
@@ -16,7 +17,11 @@ import numpy as np
 # ------------------------------------------------------------------ images
 
 def image_to_rgb(msg) -> np.ndarray:
-    """sensor_msgs/Image -> (H, W, 3) uint8 RGB. Handles rgb8/bgr8/mono8."""
+    """sensor_msgs/Image (rgb8/bgr8/rgba8/bgra8/mono8) or CompressedImage ->
+    (H, W, 3) uint8 RGB."""
+    if hasattr(msg, "format"):                       # CompressedImage
+        from PIL import Image
+        return np.array(Image.open(io.BytesIO(bytes(msg.data))).convert("RGB"))
     h, w = int(msg.height), int(msg.width)
     if h == 0 or w == 0:
         raise ValueError("empty image")

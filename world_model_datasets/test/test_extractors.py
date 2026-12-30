@@ -21,6 +21,18 @@ def test_image_bgr8_swaps():
     assert rgb[0, 0].tolist() == [30, 20, 10]
 
 
+def test_image_compressed():
+    import io
+
+    import pytest
+    Image = pytest.importorskip("PIL.Image")
+    buf = io.BytesIO()
+    Image.new("RGB", (6, 4), (200, 10, 10)).save(buf, "PNG")
+    rgb = ex.image_to_rgb(NS(format="png", data=buf.getvalue()))
+    assert rgb.shape == (4, 6, 3) and rgb.dtype == np.uint8
+    assert rgb[0, 0].tolist() == [200, 10, 10]
+
+
 def test_image_mono8_expands():
     msg = NS(height=1, width=2, encoding="mono8", data=bytes([5, 9]))
     rgb = ex.image_to_rgb(msg)
