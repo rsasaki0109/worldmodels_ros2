@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `test/nuscenes_to_rosbag.py` also writes `/cmd_vel`, the head's ego input.
 
 ### Fixed
+- Training labels from a rosbag no longer mark uphill roads, or level ground seen
+  by a pitching robot, as obstacles. Retrain heads made from such recordings.
+- Reading a rosbag for training takes much less memory (4.6 to 1.7 GB for 6 minutes
+  of a 32-beam LiDAR).
 - `occupancy_marker_node` no longer prints a traceback when its launch is stopped.
 
 ## [0.7.3] - 2026-12-29
