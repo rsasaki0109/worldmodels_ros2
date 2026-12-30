@@ -7,6 +7,8 @@ nothing nuScenes-specific:
   * ``/LIDAR_TOP/points`` (``PointCloud2`` x/y/z in the sensor frame)
   * ``/odom`` (``nav_msgs/Odometry``, ``odom -> base_link`` from the ego poses)
   * ``/tf_static`` (``base_link -> CAM_FRONT``, ``base_link -> LIDAR_TOP``)
+  * ``/cmd_vel`` (``geometry_msgs/Twist``: speed and yaw rate since the previous camera
+    frame, the ego input of the heads trained on nuScenes)
 
 Used by ``validate_rosbag_vs_nuscenes.py`` to check the rosbag path against the
 nuScenes labeller on real data.
@@ -22,7 +24,8 @@ import sys
 
 import numpy as np
 
-from world_model_py.nuscenes_occ import NuScenesTables
+from world_model_py.nuscenes_occ import NuScenesTables, SceneOccupancy
+from world_model_py.occupancy_labels import BevGrid
 
 
 def convert(tables: NuScenesTables, scene_name: str, out: str) -> None:
@@ -58,6 +61,8 @@ def convert(tables: NuScenesTables, scene_name: str, out: str) -> None:
               for i, n in enumerate("xyz")]
     K = np.asarray(tables.calib[cams[0]["calibrated_sensor_token"]]["camera_intrinsic"], float)
 
+    ego = SceneOccupancy(tables, scene_name, BevGrid(48, 48, 0.5, (0.0, -12.0)), horizon=1, dt=0.5)
+    index = {sd["token"]: i for i, sd in enumerate(ego.cams)}
     events = [("cam", d) for d in cams] + [("lidar", d) for d in lidars]
     events.sort(key=lambda e: e[1]["timestamp"])
     with Writer(out, version=9) as w:
@@ -66,6 +71,7 @@ def convert(tables: NuScenesTables, scene_name: str, out: str) -> None:
         c_info = w.add_connection("/CAM_FRONT/camera_info", "sensor_msgs/msg/CameraInfo", typestore=ts)
         c_pts = w.add_connection("/LIDAR_TOP/points", "sensor_msgs/msg/PointCloud2", typestore=ts)
         c_odom = w.add_connection("/odom", "nav_msgs/msg/Odometry", typestore=ts)
+        c_cmd = w.add_connection("/cmd_vel", "geometry_msgs/msg/Twist", typestore=ts)
         t0 = events[0][1]["timestamp"]
         w.write(c_tf, t0 * 1000, ts.serialize_cdr(tf_static, "tf2_msgs/msg/TFMessage"))
         for kind, sd in events:
@@ -84,6 +90,9 @@ def convert(tables: NuScenesTables, scene_name: str, out: str) -> None:
                     covariance=np.zeros(36)))
             w.write(c_odom, us * 1000, ts.serialize_cdr(od, "nav_msgs/msg/Odometry"))
             if kind == "cam":
+                speed, yaw_rate = ego.ego_command(index[sd["token"]])
+                cmd = T["geometry_msgs/msg/Twist"](linear=vec((speed, 0, 0)), angular=vec((0, 0, yaw_rate)))
+                w.write(c_cmd, us * 1000, ts.serialize_cdr(cmd, "geometry_msgs/msg/Twist"))
                 data = np.fromfile(os.path.join(root, sd["filename"]), np.uint8)
                 im = T["sensor_msgs/msg/CompressedImage"](header=hdr(us, "CAM_FRONT"), format="jpeg", data=data)
                 w.write(c_img, us * 1000, ts.serialize_cdr(im, "sensor_msgs/msg/CompressedImage"))

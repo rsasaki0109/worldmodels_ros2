@@ -6,6 +6,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- A [pretrained LeJEPA occupancy head](world_model_runtime/README.md#pretrained-head),
+  trained on nuScenes and therefore CC BY-NC-SA 4.0 (non-commercial). It is a
+  separate download, not part of the packages.
+- `test/nuscenes_to_rosbag.py` also writes `/cmd_vel`, the head's ego input.
+
 ## [0.7.3] - 2026-12-29
 
 LeJEPA in the C++ runtime. Additions are backward compatible, and the default

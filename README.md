@@ -14,7 +14,8 @@ small trained head, on nuScenes scenes they were not trained on. The predictions
 are drawn unsmoothed, on clips picked to look good. It misses small things such as
 cones and people, so do not rely on it alone; [the numbers are
 here](#real-data-nuscenes-labels-from-lidar--boxes). The
-[C++ node](world_model_runtime/README.md) serves the same kind of head to Nav2.
+[C++ node](world_model_runtime/README.md) serves it to Nav2: [download this
+head](world_model_runtime/README.md#pretrained-head).
 Images: [nuScenes](https://www.nuscenes.org/) © Motional; this video is
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not Apache-2.0.</sub>
 
@@ -790,7 +791,8 @@ python3 world_model_py/test/integration_occupancy_nav2.py \
 
 Build the labels anywhere with a CPU (`--labels-only`, ~7 s per scene), then
 encode and train on a GPU. The heads trained on nuScenes data fall under the
-nuScenes terms of use (non-commercial).
+nuScenes terms of use (non-commercial). One is
+[ready to download](world_model_runtime/README.md#pretrained-head).
 
 ### Closed loop in Gazebo: does it help Nav2?
 
