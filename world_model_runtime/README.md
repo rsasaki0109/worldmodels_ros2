@@ -19,6 +19,65 @@ weights the head was trained on
 
 It is also a component, `world_model_runtime::OccupancyNode`.
 
+## Pretrained head
+
+The head from the animation in the main README, for LeJEPA and nuScenes'
+`CAM_FRONT`: 48×48 cells of 0.5 m (24 m ahead, ±12 m), 4 steps of 0.5 s.
+
+**The head is [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+(non-commercial), not Apache-2.0**, because it is trained on
+[nuScenes](https://www.nuscenes.org/terms-of-use) © Motional. Motional has not
+endorsed it.
+
+```bash
+# 1.2 MB head, 44 MB encoder (Apache-2.0)
+wget https://github.com/rsasaki0109/worldmodels_ros2/releases/download/occupancy-head-nuscenes-v1/occupancy_head_lejepa_nuscenes.npz
+wget https://huggingface.co/jepacpp/lejepa-vits16-pretrain-in1k-GGUF/resolve/main/lejepa-vits16-pretrain-in1k-f16.gguf
+
+colcon build --packages-up-to world_model_runtime world_model_viz --cmake-args -DWORLD_MODEL_CPP_JEPA=ON
+source install/setup.bash
+ros2 run world_model_runtime occupancy_node --ros-args \
+    -p occupancy_head:=occupancy_head_lejepa_nuscenes.npz \
+    -p model_id:=lejepa-vits16-pretrain-in1k-f16.gguf
+```
+
+To feed it a scene it was not trained on, get `v1.0-mini` from nuScenes (free,
+needs an account), turn a scene into a bag, and play it. Run each `ros2` and
+`rviz2` command in its own terminal, with the workspace sourced:
+
+```bash
+pip install rosbags pillow
+PYTHONPATH=world_model_py python3 world_model_py/test/nuscenes_to_rosbag.py \
+    --nuscenes-root /data/nuscenes --scene scene-0916 --out scene-0916
+
+ros2 run image_transport republish --ros-args -p in_transport:=compressed -p out_transport:=raw \
+    -r in/compressed:=/CAM_FRONT/image_raw/compressed -r out:=/image
+ros2 run world_model_viz occupancy_marker_node --ros-args -p threshold:=50
+rviz2 -d install/world_model_viz/share/world_model_viz/rviz/imagination.rviz   # zoom out: 24 m
+ros2 bag play scene-0916 -r 0.5                                                # needs /cmd_vel, in the bag
+```
+
+`-r 0.5` lets a 4-core CPU keep up with all frames. `republish` needs
+`ros-$ROS_DISTRO-compressed-image-transport`.
+
+What to expect, as IoU on visible cells (the prior is one fixed map, the average
+of the training scenes):
+
+| scenes not trained on | all: head / prior | vehicles and people: head / prior |
+|---|---|---|
+| 11 from the recordings it was trained on | 0.39 / 0.23 | 0.14 / 0.06 |
+| 9 from `v1.0-mini`: 8 from other recordings, 3 at night | 0.23 / 0.18 | 0.12 / 0.08 |
+
+So it transfers only partly: on three of the nine mini scenes it is no better than
+the prior, and at night it can fail (`scene-1100`: 0.05 vs 0.16). It often misses people and
+cones. Do not use it to keep a robot or a car safe.
+
+**On your own camera** it is untested, and the head has nuScenes' camera
+position and lens built in. For a robot,
+[train a head from your rosbag](../README.md#your-own-robot-train-from-a-rosbag).
+
+## Interface
+
 | | name | type |
 |---|---|---|
 | sub | `image` | `sensor_msgs/Image`: `rgb8`, `bgr8`, `rgba8`, `bgra8`, `mono8` |
