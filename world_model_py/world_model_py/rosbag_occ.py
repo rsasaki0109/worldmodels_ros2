@@ -366,6 +366,12 @@ class BagOccupancy:
         dt = max((self.times[i] - self.times[i - 1]) * 1e-9, 1e-3)
         return np.array([rel[0, 3] / dt, yaw_of(rel[:3, :3]) / dt], np.float32)
 
+    def drop_scans(self) -> None:
+        """Free the LiDAR data. Images, poses and commands stay; labels cannot be
+        built any more."""
+        self._scan_t = np.zeros(0, np.int64)
+        self._scan_obs, self._scan_all, self._scan_origin = [], [], []
+
     # --- labels -----------------------------------------------------------------
     def valid_indices(self) -> np.ndarray:
         """Frames with a previous frame and scans covering the whole horizon."""
