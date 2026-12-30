@@ -804,8 +804,8 @@ them, same number of training steps, tested on 5 unseen recordings (36 minutes):
 | ground-truth occupancy now, held constant | 0.65 |
 
 - More recordings help: 36 beat 4 on all five recordings, with both training seeds.
-  The size of the gain varies a lot. One recording went from 0.23 to 0.38, two
-  gained about 0.01 (seed means).
+  The size of the gain varies a lot. One recording went from 0.23 to 0.38, three
+  gained only 0.01–0.02 (seed means).
 - They do not help enough. Tripling the data adds about 0.02, so data alone will
   not close the gap to 0.65. Do not steer a robot with such a head.
 - For your own robot: record where it will work, and hold out a whole recording to
