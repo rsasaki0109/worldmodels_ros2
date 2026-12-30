@@ -790,10 +790,10 @@ them both ways:
   0.84–0.98 and recall 0.82–0.90 within ±1 cell, both now and at t + 2 s.
 
 **Tried on a real robot: runs end to end, does not predict well yet.** Eight
-recordings (66 minutes) of a walking ANYmal from the
+recordings (61 minutes) of a walking ANYmal from the
 [GrandTour](https://grand-tour.leggedrobotics.com/) dataset, in streets, a
 university building, a warehouse, rail yards and a building site. They were converted
-to rosbag2 from the Hugging Face release. Four recordings train, two pick the
+to rosbag2 from the Hugging Face release. Four recordings (33 minutes) train, two pick the
 threshold, two are the test:
 
 | method | pooled IoU, 2 unseen recordings |
@@ -805,7 +805,7 @@ threshold, two are the test:
 
 - The cause is mostly too little variety. On samples from each recording, the
   LeJEPA head scores 0.24–0.46 on those it was trained on and 0.11–0.15 on the
-  others. An hour from a few places does not carry over to a new one; record
+  others. Half an hour from four places does not carry over to a new one; record
   where the robot will work, and hold out a recording to check.
 - One training run, no repeated seeds. Other recordings from both test sites were
   used for training or threshold selection.
@@ -818,7 +818,7 @@ What that run fixed, for any robot:
   and ground may rise up to 15%. This needs an odometry whose z axis points up.
 - A legged robot's base frame is its body, about 0.5 m above the ground, while the
   head takes `z = 0` as the ground. The ground height is now measured from the LiDAR
-  and the camera model corrected.
+  and the camera model corrected (LeJEPA here: 0.094 before, 0.098 after).
 - Eight recordings did not fit in 15 GB of RAM. They now peak at 5.4 GB; frames go to
   temporary files in the label cache. `--workers 1` needs the least memory.
 

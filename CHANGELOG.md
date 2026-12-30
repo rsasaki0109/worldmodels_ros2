@@ -26,7 +26,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   another `--camera-stride`, and fits the channel PCA on all recordings instead of
   the first two episodes.
 - Training on many rosbags reads them in parallel (`--workers`) and keeps frames on
-  disk: eight recordings (66 minutes) peak at 5.4 GB of RAM.
+  disk: eight recordings (61 minutes) peak at 5.4 GB of RAM.
 - `occupancy_marker_node` no longer prints a traceback when its launch is stopped.
 
 ## [0.7.3] - 2026-12-29
