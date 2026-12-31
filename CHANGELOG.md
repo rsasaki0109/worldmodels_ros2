@@ -10,6 +10,10 @@ The README is now an overview; the details, results included, moved to `docs/`.
 `docs/install.md` is new, tested from an empty Ubuntu 24.04.
 
 ### Added
+- **`lidar_forecast_node`** (`world_model_runtime`): future occupancy from a 3D LiDAR
+  alone, for the same Nav2 plugins. No training, no weights. On 8 recordings of busy real
+  streets it beats holding the current map at every step from 0.5 to 2 s.
+  `gz_nav.launch.py wm_runtime:=lidar` runs it in the Gazebo world.
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - **`occupancy_bag.launch.py`** (`world_model_viz`): your own rosbag2 and trained head

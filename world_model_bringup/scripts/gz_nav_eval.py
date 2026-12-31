@@ -279,8 +279,8 @@ def main() -> int:
     ap.add_argument("--conditions", default="baseline,wm")
     ap.add_argument("--head", default="")
     ap.add_argument("--model-id", default="pixels")
-    ap.add_argument("--runtime", default="python", choices=["python", "cpp"],
-                    help="which node serves the head (use one --out file per runtime)")
+    ap.add_argument("--runtime", default="python", choices=["python", "cpp", "lidar"],
+                    help="which node predicts; lidar needs no --head (use one --out file per runtime)")
     ap.add_argument("--min-period", type=float, default=0.2)
     ap.add_argument("--goal", type=lambda s: tuple(float(v) for v in s.split(",")), default=(21.0, 0.0))
     ap.add_argument("--timeout", type=float, default=120.0, help="sim seconds per episode")
@@ -292,7 +292,7 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     a, ros_args = ap.parse_known_args()
     conds = a.conditions.split(",")
-    if any(c.startswith("wm") for c in conds) and not a.head:
+    if any(c.startswith("wm") for c in conds) and not a.head and a.runtime != "lidar":
         raise SystemExit("--head is required for the wm conditions")
     a.head = os.path.abspath(a.head) if a.head else ""
     logdir = os.path.splitext(a.out)[0] + "_logs"

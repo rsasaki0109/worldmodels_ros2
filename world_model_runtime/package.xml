@@ -4,8 +4,8 @@
   <name>world_model_runtime</name>
   <version>0.7.3</version>
   <description>
-    C++ node: camera image in, predicted FutureOccupancy out, without Python or
-    PyTorch at run time.
+    C++ nodes that publish FutureOccupancy: one from a camera and a trained head, one
+    from LiDAR alone. No Python or PyTorch at run time.
   </description>
   <maintainer email="rsasaki0109@gmail.com">Ryohei Sasaki</maintainer>
   <license>Apache-2.0</license>
@@ -17,11 +17,16 @@
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>message_filters</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
   <depend>world_model_cpp</depend>
   <depend>world_model_msgs</depend>
 
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>rclpy</test_depend>
+  <test_depend>tf2_msgs</test_depend>
+  <test_depend>tf2_ros_py</test_depend>
   <test_depend>python3-numpy</test_depend>
 
   <export>

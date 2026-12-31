@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "world_model_cpp/lidar_forecast.hpp"
 #include "world_model_cpp/npz.hpp"
 #include "world_model_cpp/predictor.hpp"
 
@@ -132,6 +133,23 @@ void run_case(const std::string & stem)
   check(wrong == 0 && off_by_one * 1000 <= grids.size() * std::max(1.0, tol / 1e-4), stem + ": grids differ");
 }
 
+void run_ground(const std::string & path)
+{
+  const auto z = world_model::load_npz(path);
+  const auto xyz = at(z, "points").as<double>();
+  const auto want = at(z, "ground").as<double>();
+  std::vector<world_model::Point3> points(want.size());
+  for (std::size_t i = 0; i < xyz.size(); ++i) {points[i / 3][i % 3] = xyz[i];}
+  const auto got = world_model::ground_height(points, 0.15);
+  double worst = got.size() == want.size() ? 0.0 : 1e9;
+  for (std::size_t i = 0; i < want.size() && worst < 1e9; ++i) {
+    worst = std::max(worst, std::abs(got[i] - want[i]));
+  }
+  std::printf("%-16s %zu points, %.1e m\n", "ground", want.size(), worst);
+  check(!want.empty() && worst < 1e-9, "ground height differs");
+  check(world_model::ground_height({}).empty(), "ground of nothing");
+}
+
 template<typename F>
 bool throws(F && f)
 {
@@ -180,6 +198,7 @@ int main(int argc, char ** argv)
   world_model::PixelEncoder pixels(16);
   run_layouts(pixels);
   check(throws([] {world_model::make_jepa_encoder("/nonexistent.gguf");}), "missing .gguf accepted");
+  run_ground((fs::path(argv[1]) / "ground.npz").string());
   int cases = 0;
   std::string last;
   const std::string suffix = ".case.npz";

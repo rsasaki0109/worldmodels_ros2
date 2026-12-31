@@ -43,6 +43,7 @@ The Nav2 parts and training need a few more packages: [install guide](docs/insta
 |---|---|---|
 | see it work, without a robot | [demo in RViz](#1-see-a-trained-head-at-work-rviz) | one command, no GPU |
 | train on your own recording | [train from a rosbag](#your-own-robot-train-from-a-rosbag) | works without annotation; accuracy on a real robot is still low |
+| forecast moving people from a 3D LiDAR | [`lidar_forecast_node`](world_model_runtime/README.md#lidar_forecast_node) | no training, no GPU, a few ms per scan |
 | put predictions into Nav2 | [Nav2](#into-nav2) | costmap layer, DWB critic and MPPI critic; tested in Gazebo |
 | run a JEPA on a CPU, in C++ | [`occupancy_node`](world_model_runtime/README.md) | about 105 ms per frame with LeJEPA on 4 threads |
 | get an alarm when the camera sees something unusual | [anomaly monitor](docs/anomaly_monitor.md) | I-JEPA or V-JEPA 2, best on a GPU |
@@ -60,8 +61,9 @@ model the same way every time and get typed messages back.
   real walking robot, our best head reaches a mean IoU of 0.19. A fixed average map
   gets 0.12, and holding the true current map 0.65
   ([details](docs/train_from_rosbag.md#results-on-a-real-robot)).
-- **With a LiDAR on the robot, use its map directly.** Adding the camera head to it
-  gained almost nothing in our tests.
+- **With a 3D LiDAR on the robot, use [`lidar_forecast_node`](world_model_runtime/README.md#lidar_forecast_node)
+  instead of a camera head.** Adding the camera head to the LiDAR's map gained almost
+  nothing in our tests.
 - **It did not prevent contacts with pedestrians in Gazebo.** With the costmap layer
   the robot kept more distance in one 15-seed test, and a second one was not
   conclusive ([details](docs/gazebo_closed_loop.md)).
@@ -122,8 +124,9 @@ nuScenes](world_model_runtime/README.md#pretrained-head).
 
 ## Into Nav2
 
-`occupancy_node` turns camera images into `world_model_msgs/FutureOccupancy`, and
-three compiled plugins read it:
+`world_model_msgs/FutureOccupancy` comes from [`occupancy_node`](world_model_runtime/README.md#occupancy_node)
+(camera and a trained head) or [`lidar_forecast_node`](world_model_runtime/README.md#lidar_forecast_node)
+(3D LiDAR, nothing to train). Three compiled plugins read it:
 
 | plugin | what it does |
 |---|---|
@@ -154,7 +157,7 @@ Gazebo](docs/gazebo_closed_loop.md)
 | `world_model_dwb_critics` | ament_cmake (C++) | **compiled** `dwb_core::TrajectoryCritic` that scores DWB rollouts against predicted occupancy |
 | `world_model_mppi_critics` | ament_cmake (C++) | **compiled** MPPI critic that scores trajectories against predicted occupancy *in time* (the point at t vs the prediction for t) |
 | `world_model_cpp` | cmake (C++) | camera → future occupancy inference without Python or PyTorch (`pixels` or LeJEPA encoder + occupancy head); same `.npz` heads, 3–4× faster than numpy. ROS-free library ([README](world_model_cpp/README.md)) |
-| `world_model_runtime` | ament_cmake (C++) | `occupancy_node`: camera image → `FutureOccupancy` on `world_model_cpp`; drop-in for `bag_relay` + `runtime_node` with `pixels` or LeJEPA heads ([README](world_model_runtime/README.md)) |
+| `world_model_runtime` | ament_cmake (C++) | `occupancy_node`: camera image → `FutureOccupancy` on `world_model_cpp`; drop-in for `bag_relay` + `runtime_node` with `pixels` or LeJEPA heads. `lidar_forecast_node`: the same output from LiDAR alone ([README](world_model_runtime/README.md)) |
 | `world_model_bringup` | ament_cmake | launch files + demo config |
 
 ## Documentation

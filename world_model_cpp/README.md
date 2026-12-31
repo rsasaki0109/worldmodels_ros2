@@ -18,6 +18,10 @@ world_model::OccupancyPredictor predictor(
 auto grids = predictor.predict({rgb, height, width, 3, 0, false}, {linear_x, angular_z});
 ```
 
+`world_model_cpp/lidar_forecast.hpp` is separate from all this: `LidarForecaster`
+predicts from LiDAR points alone, without weights ([how it works and how
+good it is](../world_model_runtime/README.md#lidar_forecast_node)).
+
 ## JEPA encoders
 
 Off by default. `-DWORLD_MODEL_CPP_JEPA=ON` downloads
