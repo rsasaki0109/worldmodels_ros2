@@ -103,6 +103,13 @@ ros2 launch world_model_viz lidar_forecast_demo.launch.py
 input. The simulated pedestrians stop, turn and change speed at random, so some
 predictions are wrong. [How it works and how good it is](world_model_runtime/README.md#lidar_forecast_node).</sub>
 
+The same on your own rosbag2 (details and options:
+[LiDAR forecast on a recording](world_model_runtime/README.md#on-your-own-recording)):
+
+```bash
+ros2 launch world_model_viz lidar_forecast_bag.launch.py bag:=my_run
+```
+
 More demos, all without a GPU: [command line, ROS 2 runtime, Foxglove, replaying your
 own rosbag2](docs/demos.md).
 

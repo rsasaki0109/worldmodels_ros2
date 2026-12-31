@@ -25,6 +25,8 @@ The README is now an overview; the details, results included, moved to `docs/`.
   random times, the same for every condition with the same seed.
 - **`lidar_forecast_demo.launch.py`** (`world_model_viz`): the LiDAR forecast on a bundled
   Gazebo recording, in RViz. `occupancy_marker_node` has `min_alpha`, to fade unlikely cells.
+- **`lidar_forecast_bag.launch.py`** (`world_model_viz`): the same on your own rosbag2.
+  Topics, frames and the height of the ground are found in the bag.
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - **`occupancy_bag.launch.py`** (`world_model_viz`): your own rosbag2 and trained head

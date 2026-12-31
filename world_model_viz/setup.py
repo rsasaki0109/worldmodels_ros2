@@ -30,6 +30,7 @@ setup(
         "console_scripts": [
             "occupancy_marker_node = world_model_viz.occupancy_marker_node:main",
             "bag_adapter_node = world_model_viz.bag_adapter_node:main",
+            "bag_tf_node = world_model_viz.bag_tf_node:main",
             "counterfactual_marker_node = world_model_viz.counterfactual_marker_node:main",
             "costmap_preview_node = world_model_viz.costmap_preview_node:main",
         ],
