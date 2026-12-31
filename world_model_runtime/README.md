@@ -62,6 +62,7 @@ held map. A scan takes 2 to 5 ms on one CPU core.
 contact fell from 14 to 3 of 15 when the pedestrians walk straight, and from 20 to 12 of 30
 when they stop and turn abruptly
 ([details and limits](../docs/gazebo_closed_loop.md#with-the-lidar-forecast)).
+[How to set it up on your robot](../docs/nav2.md#avoid-moving-people-on-your-own-robot).
 Do not feed it to `WorldModelLayer` with every cell `LETHAL`: the robot often gave up.
 
 **`change_rate`: 0.3 suits real crowds.** On 7 CrowdBot recordings, the squared error of

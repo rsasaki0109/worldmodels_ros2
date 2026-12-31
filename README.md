@@ -162,7 +162,8 @@ ros2 launch world_model_bringup nav2_avoidance_demo.launch.py
 
 ![World Model predicted occupancy steers around the lethal union](docs/nav2_avoidance.gif)
 
-[Nav2 demos and checks](docs/nav2.md) · [closed-loop results in
+**[Set it up on your own robot](docs/nav2.md#avoid-moving-people-on-your-own-robot)** (3D LiDAR
+and MPPI, nothing to train) · [Nav2 demos and checks](docs/nav2.md) · [closed-loop results in
 Gazebo](docs/gazebo_closed_loop.md)
 
 ## Packages

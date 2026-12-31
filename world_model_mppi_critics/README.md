@@ -25,7 +25,9 @@ controller's sampled trajectories against a World Model's predicted
 
 ## Use it
 
-Add it to MPPI's critics list:
+With a 3D LiDAR, follow the
+[step-by-step guide](../docs/nav2.md#avoid-moving-people-on-your-own-robot). In general, add it
+to MPPI's critics list:
 
 ```yaml
 controller_server:
@@ -52,12 +54,14 @@ registered under the name `mppi::critics::WorldModelTimeCritic`.
 ## Verification status
 
 - **gtests** (`colcon test`) cover the time-to-step matching and the dilation.
-- **Gazebo closed loop.** `world_model_bringup` runs the critic with
+- **Gazebo closed loop, LiDAR forecast.** It reduces contacts with pedestrians:
+  [results](../docs/gazebo_closed_loop.md#with-the-lidar-forecast).
+- **Gazebo closed loop, camera head.** `world_model_bringup` runs the critic with
   `gz_nav.launch.py wm_mode:=critic`. Over 15 paired seeds against the
   LiDAR-only baseline:
   - clearance is +0.14 m (larger on 11/15 seeds, p = 0.12);
   - time to goal is unchanged;
   - contacts are 20 against 23, which is not significant.
 
-  The predictions come from a raw-pixel head. The top-level README has the
-  full comparison.
+  The predictions come from a raw-pixel head
+  ([full comparison](../docs/gazebo_closed_loop.md#with-a-camera-head)).
