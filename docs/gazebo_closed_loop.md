@@ -81,10 +81,10 @@ weight each cell by its probability. **With straight walkers it removes most of 
 | baseline | 14/15 | 24.8 s | −0.35 m | 48.8 s |
 | `critic` | 2/15 | 3.0 s | +0.15 m | 64.7 s |
 | **`critic_prob`** | 3/15 | 2.5 s | +0.39 m | **51.4 s** |
-| `critic` with the weight of `critic_prob` (control) | (running) | (running) | (running) | (running) |
+| `critic` with the weight of `critic_prob` (control) | 5/15 | 6.5 s | +0.09 m | 61.7 s |
 
 It reaches the goal sooner than `critic` on 14 of 15 seeds (p = 0.001), and
-(control running). Time was not the main measure, and the control was
+sooner than the control on 12 of 15 (p = 0.04). Contact time does not differ from either. Time was not the main measure, and the control was
 added after seeing part of this result. The first two rows are from an earlier session, with
 the same seeds. The weight (150) was chosen on 8 other seeds, and `change_rate` on real
 recordings, not in Gazebo.
