@@ -1,15 +1,54 @@
 # Closed loop in Gazebo: does it help Nav2?
 
+`world_model_bringup` has a headless Gazebo Harmonic world (`wm_crossing`): a
+22 m corridor with crates and four pedestrians crossing it back and forth at
+0.5–0.8 m/s. The pedestrians do not react to the robot. The robot carries a
+camera and a 16-beam LiDAR.
+
+## With the LiDAR forecast: far fewer contacts
+
+[`lidar_forecast_node`](../world_model_runtime/README.md#lidar_forecast_node) needs no
+head and no training. 15 seeds, 0.3× speed, every condition in one session; the
+measure and the test were fixed before the runs:
+
+| 15 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
+|---|---|---|---|---|---|---|
+| baseline (LiDAR obstacle layer) | 15/15 | 14/15 | 21 | 24.8 s | −0.35 m | **48.8 s** |
+| **LiDAR forecast + `WorldModelTimeCritic`** | 15/15 | **2/15** | **2** | **3.0 s** | **+0.15 m** | 64.7 s |
+| the same, but nothing is taken to move (control) | 15/15 | 14/15 | 22 | 25.0 s | −0.24 m | 49.8 s |
+| LiDAR forecast + `WorldModelLayer`, all `LETHAL` | **5/15** | 11/15 | 16 | 21.6 s | −0.09 m | 69.9 s |
+| camera head + `WorldModelTimeCritic` | 15/15 | 14/15 | 23 | 30.2 s | −0.35 m | 48.8 s |
+| camera head + `WorldModelLayer`, all `LETHAL` | 15/15 | 13/15 | 23 | 27.7 s | −0.29 m | 50.3 s |
+
+- **With the time-indexed critic, contact time is shorter on all 14 seeds where the
+  baseline had a contact** (sign test p = 0.0001).
+- **It is the forecast that helps.** The control, added after seeing the first result,
+  gives the critic the same LiDAR map without motion, and is no better than the baseline.
+- **It costs time**: 16 s more on average (slower on 13 of 15 seeds, p = 0.007).
+- **Do not use it with the all-`LETHAL` layer.** Nav2 gave up in 10 of 15 episodes
+  (its time to goal is the mean of the other 5). The graded layer was not tested.
+
+**This world suits the method.** Its pedestrians walk straight at a constant speed, which is
+just what the node assumes, and turn only at the walls. Real people turn and stop: on
+[real recordings](../world_model_runtime/README.md#lidar_forecast_node) the forecast is
+better than the held map, but by less. It has not been tested on a real robot. The
+camera head here is a weak one (IoU 0.44) and sees only ahead; the LiDAR sees all around.
+
+```bash
+python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \
+    --episodes 15 --conditions baseline,wm_critic --runtime lidar \
+    --out gz_eval_lidar.json --ros-args -p use_sim_time:=true
+```
+
+## With a camera head
+
 ![Per-seed differences against the LiDAR-only baseline](gz_closed_loop.png)
 
 <sub>Each dot is one seed: the same pedestrian crossings with and without the
 World Model, compared pairwise. Left: how close the robot came to a pedestrian
 (higher means more clearance). Right: time spent in contact (lower is better).</sub>
 
-`world_model_bringup` has a headless Gazebo Harmonic world (`wm_crossing`): a
-22 m corridor with crates and four pedestrians crossing it back and forth at
-0.5–0.8 m/s. The pedestrians do not react to the robot. The robot carries a
-camera and a 16-beam LiDAR. Everything runs on a CPU:
+Everything runs on a CPU:
 
 1. **Data.** `gz_crossing.launch.py record:=DIR drive:=300` drives the robot
    along random waypoints and records a rosbag. Four 5-minute bags were recorded.
@@ -36,7 +75,7 @@ camera and a 16-beam LiDAR. Everything runs on a CPU:
 
 (Closest approach is the surface-to-surface distance; negative means overlap.)
 
-**It does not prevent contacts here, but encounters are milder.** These
+**The camera head does not prevent contacts here, but encounters are milder.** These
 pedestrians walk into the robot no matter what, and almost every episode has a
 contact in every condition. The comparison is paired per seed:
 
