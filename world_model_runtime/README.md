@@ -1,6 +1,79 @@
 # world_model_runtime
 
-`occupancy_node`: camera image in, `world_model_msgs/FutureOccupancy` out, in
+Two C++ nodes that publish `world_model_msgs/FutureOccupancy` for the Nav2 plugins:
+
+- [`lidar_forecast_node`](#lidar_forecast_node): from a 3D LiDAR alone. No training, no
+  weights, no GPU. **Start here if your robot has one.**
+- [`occupancy_node`](#occupancy_node): from a camera and a trained head.
+
+Both publish on the same topic: run one of them.
+
+## `lidar_forecast_node`
+
+It compares the obstacles of now with those of 0.5 s ago, and lets each one go on
+as it moved: a person who walks keeps walking, a wall stays.
+
+```bash
+colcon build --packages-up-to world_model_runtime && source install/setup.bash
+ros2 run world_model_runtime lidar_forecast_node --ros-args -r points:=/lidar/points
+```
+
+It needs TF from `odom` and `base_link` to the LiDAR, as Nav2 does.
+
+**How good is it?** On recordings of real places, against the same LiDAR labels as the
+trained heads (IoU on visible cells, 12 m ahead, ±6 m):
+
+| | 0.5 s | 1 s | 1.5 s | 2 s |
+|---|---|---|---|---|
+| CrowdBot, busy market street, 7 recordings: **forecast** | **0.48** | **0.42** | **0.37** | **0.35** |
+| the current map, held | 0.39 | 0.32 | 0.31 | 0.30 |
+| GrandTour, one busy street, walking ANYmal: **forecast** | **0.55** | **0.48** | **0.44** | **0.40** |
+| the current map, held | 0.48 | 0.39 | 0.37 | 0.35 |
+
+It is better at every step on all 8 recordings. In the market street, 17% of the occupied
+cells 1 s ahead are more than a cell away from any forecast one, against 31% for the
+held map. A scan takes 2 to 5 ms on one CPU core.
+
+**Does it help Nav2?** In our Gazebo world with crossing pedestrians, episodes with a
+contact fell from 14 to 2 of 15 with
+[`WorldModelTimeCritic`](../world_model_mppi_critics/README.md) (MPPI)
+([details and limits](../docs/gazebo_closed_loop.md#with-the-lidar-forecast-far-fewer-contacts)).
+Do not feed it to `WorldModelLayer` with every cell `LETHAL`: the robot often gave up.
+
+**What it cannot do.** People who turn, stop or start surprise it. It does not know what
+is behind other things. Anything over 2 m across counts as standing still, so cars and
+tight groups are not followed. Do not rely on it alone to keep people safe.
+
+| | name | type |
+|---|---|---|
+| sub | `points` | `sensor_msgs/PointCloud2` with float32 `x`, `y`, `z` |
+| sub | `/tf`, `/tf_static` | `fixed_frame` → `occupancy_frame` → the LiDAR |
+| pub | `/world_model_runtime/future_occupancy` | `world_model_msgs/FutureOccupancy`: 100 = occupied, 0 = not, or not seen |
+
+| parameter | default | |
+|---|---|---|
+| `occupancy_frame` | `base_link` | frame of the grids |
+| `fixed_frame` | `odom` | a frame that does not move with the robot |
+| `rows`, `cols`, `resolution` | `48`, `48`, `0.25` | grid size (cells along y and x) and cell size (m) |
+| `origin_x`, `origin_y` | `-6.0`, `-6.0` | lower corner of the grid (m): by default the robot is in the middle |
+| `horizon`, `dt` | `4`, `0.5` | steps, and seconds per step |
+| `min_obstacle_height`, `max_obstacle_height` | `0.3`, `2.0` | points between these heights above the ground are obstacles (m) |
+| `ground_height` | `0.0` | the ground under the robot, in `occupancy_frame` (m): negative if that frame is in the body, as on legged robots |
+| `max_ground_slope` | `0.15` | steepest ground that is not an obstacle (rise over run) |
+| `min_range` | `0.3` | closer points are the robot itself (m from the centre of `occupancy_frame`) |
+| `max_speed` | `2.0` | fastest motion it looks for (m/s) |
+| `max_size` | `2.0` | larger things stand still (m) |
+| `min_period` | `0.0` | publish at most this often (s); all scans are used |
+
+It is also a component, `world_model_runtime::LidarForecastNode`.
+
+<sub>[CrowdBot_v2](https://doi.org/10.5281/zenodo.17719415) (CC BY 4.0) is by
+Dominik Wojcikiewicz, Aude Billard and Diego Paez-Granados; see also the [original dataset](https://doi.org/10.21227/ak77-d722). We used the seven
+recordings of 2021-04-24 (`rds`), front LiDAR. GrandTour is by Frey, Tuna et al.</sub>
+
+## `occupancy_node`
+
+Camera image in, `world_model_msgs/FutureOccupancy` out, in
 C++ ([`world_model_cpp`](../world_model_cpp/README.md)). No Python or PyTorch at
 run time. It replaces `bag_relay` + `runtime_node` of `world_model_py` for heads
 trained on the `pixels` encoder or on a JEPA in jepa.cpp's format, on the same output topic, so the costmap layer
@@ -19,7 +92,7 @@ weights the head was trained on
 
 It is also a component, `world_model_runtime::OccupancyNode`.
 
-## Pretrained head
+### Pretrained head
 
 The head from the animation in the main README, for LeJEPA and nuScenes'
 `CAM_FRONT`: 48×48 cells of 0.5 m (24 m ahead, ±12 m), 4 steps of 0.5 s.
@@ -76,7 +149,7 @@ cones. Do not use it to keep a robot or a car safe.
 position and lens built in. For a robot,
 [train a head from your rosbag](../docs/train_from_rosbag.md).
 
-## Interface
+### Interface
 
 | | name | type |
 |---|---|---|

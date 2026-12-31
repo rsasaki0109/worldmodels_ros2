@@ -1,0 +1,162 @@
+// Made-up scenes with known motion.
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "world_model_cpp/lidar_forecast.hpp"
+
+using world_model::LidarForecaster;
+using world_model::LidarForecastParams;
+using world_model::Point2;
+
+namespace
+{
+
+int failures = 0;
+
+void check(bool ok, const std::string & what)
+{
+  if (!ok) {
+    std::printf("FAIL: %s\n", what.c_str());
+    ++failures;
+  }
+}
+
+// a person: ring of points, 0.25 m radius
+void person(std::vector<Point2> & out, double x, double y)
+{
+  for (int k = 0; k < 40; ++k) {
+    out.push_back({x + 0.25 * std::cos(k * 0.157), y + 0.25 * std::sin(k * 0.157)});
+  }
+}
+
+void wall(std::vector<Point2> & out, double x)
+{
+  for (double y = -5.0; y < 5.0; y += 0.05) {out.push_back({x, y});}
+}
+
+// centre of the occupied cells near (x, y) in step t, robot frame
+struct Blob {double x = 0.0, y = 0.0; int cells = 0;};
+Blob blob(
+  const std::vector<std::int8_t> & g, const LidarForecastParams & p, int t, double x, double y,
+  double r = 0.8)
+{
+  Blob b;
+  for (int j = 0; j < p.rows; ++j) {
+    for (int i = 0; i < p.cols; ++i) {
+      const double cx = p.origin_x + (i + 0.5) * p.resolution;
+      const double cy = p.origin_y + (j + 0.5) * p.resolution;
+      if (g[(t * p.rows + j) * p.cols + i] == 100 && std::hypot(cx - x, cy - y) < r) {
+        b.x += cx;
+        b.y += cy;
+        ++b.cells;
+      }
+    }
+  }
+  if (b.cells) {
+    b.x /= b.cells;
+    b.y /= b.cells;
+  }
+  return b;
+}
+
+template<typename F>
+bool throws(F f)
+{
+  try {
+    f();
+  } catch (const std::invalid_argument &) {
+    return true;
+  }
+  return false;
+}
+
+constexpr std::int64_t kStep = 100000000;      // 10 Hz
+
+}  // namespace
+
+int main()
+{
+  const LidarForecastParams p;
+
+  // The robot drives and turns; a person walks at (-0.6, 1.0) m/s, one stands, a wall.
+  LidarForecaster f(p);
+  std::vector<std::int8_t> g;
+  double rx = 0.0, ry = 0.0, yaw = 0.0, t = 0.0;
+  for (int k = 0; k <= 10; ++k) {
+    t = k * 0.1;
+    std::vector<Point2> pts;
+    person(pts, 4.0 - 0.6 * t, -2.0 + 1.0 * t);
+    person(pts, 2.0, 3.0);
+    wall(pts, 5.5);
+    f.add_scan(k * kStep, pts);
+    rx = 0.5 * t;
+    ry = 0.1 * t;
+    yaw = 0.4 * t;
+    g = f.predict(rx, ry, yaw);
+    if (k == 0) {check(f.moving() == 0, "one scan: nothing moves");}
+  }
+  check(g.size() == 4u * 48 * 48, "size");
+  check(f.moving() == 1, "one obstacle moves, not " + std::to_string(f.moving()));
+  const auto robot = [&](double x, double y) {
+      const double dx = x - rx, dy = y - ry;
+      return Point2{std::cos(yaw) * dx + std::sin(yaw) * dy, -std::sin(yaw) * dx + std::cos(yaw) * dy};
+    };
+  for (int s = 0; s < p.horizon; ++s) {
+    const double at = t + (s + 1) * p.dt;
+    const auto w = robot(4.0 - 0.6 * at, -2.0 + 1.0 * at);
+    const auto b = blob(g, p, s, w[0], w[1]);
+    check(b.cells >= 4 && std::hypot(b.x - w[0], b.y - w[1]) < 0.35,
+      "walking person, step " + std::to_string(s));
+    const auto q = robot(2.0, 3.0);
+    const auto still = blob(g, p, s, q[0], q[1], 0.6);
+    check(still.cells >= 4 && std::hypot(still.x - q[0], still.y - q[1]) < 0.2,
+      "standing person, step " + std::to_string(s));
+    const auto m = robot(5.5, 0.0);
+    check(blob(g, p, s, m[0], m[1], 0.3).cells > 0, "wall, step " + std::to_string(s));
+  }
+  const auto old = robot(4.0 - 0.6 * t, -2.0 + 1.0 * t);
+  check(blob(g, p, 3, old[0], old[1], 0.4).cells == 0, "the walker has left after 2 s");
+
+  // someone outside the grid walks into it
+  LidarForecaster in(p);
+  for (int k = 0; k <= 8; ++k) {
+    std::vector<Point2> pts;
+    person(pts, 7.5 - 1.0 * k * 0.1, 0.0);
+    in.add_scan(k * kStep, pts);
+  }
+  g = in.predict(0.0, 0.0, 0.0);
+  check(blob(g, p, 0, 6.2, 0.0, 0.3).cells == 0, "not in the grid yet");
+  check(blob(g, p, 3, 4.7, 0.0, 0.5).cells >= 4, "enters the grid");
+
+  // going back in time forgets the past, so nothing can be seen moving
+  std::vector<Point2> pts;
+  person(pts, 3.0, 0.0);
+  in.add_scan(0, pts);
+  g = in.predict(0.0, 0.0, 0.0);
+  check(in.moving() == 0 && blob(g, p, 3, 3.0, 0.0, 0.5).cells >= 4, "restart");
+
+  // empty input
+  LidarForecaster none(p);
+  check(none.predict(0.0, 0.0, 0.0) == std::vector<std::int8_t>(4 * 48 * 48, 0), "no scan");
+  none.add_scan(0, {});
+  check(none.predict(0.0, 0.0, 0.0) == std::vector<std::int8_t>(4 * 48 * 48, 0), "empty scan");
+
+  for (double LidarForecastParams::* field : {&LidarForecastParams::resolution,
+      &LidarForecastParams::dt, &LidarForecastParams::cell, &LidarForecastParams::max_speed})
+  {
+    for (const double v : {0.0, -1.0, std::nan("")}) {
+      LidarForecastParams bad;
+      bad.*field = v;
+      check(throws([&] {LidarForecaster{bad};}), "bad value accepted");
+    }
+  }
+  LidarForecastParams bad;
+  bad.window = 1.0;
+  check(throws([&] {LidarForecaster{bad};}), "window longer than compare_after accepted");
+
+  std::printf("%s\n", failures ? "FAILED" : "ok");
+  return failures ? 1 : 0;
+}

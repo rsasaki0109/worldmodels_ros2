@@ -20,6 +20,7 @@ from world_model_py.adapters.base import Observation  # noqa: E402
 from world_model_py.adapters.jepa import IJepaAdapter, JepaCppEncoder, PixelEncoder  # noqa: E402
 from world_model_py.camera_model import CameraModel  # noqa: E402
 from world_model_py.occupancy_head import OccupancyHead  # noqa: E402
+from world_model_py.occupancy_labels import height_above_ground  # noqa: E402
 
 
 def random_head(rng, *, grid, channels, hidden, dilations, prev_offsets, ego_dim, horizon,
@@ -152,6 +153,22 @@ def write_case(out, name, head, frames, egos, size, enc=None, weights="", tol=1e
                         maps=np.stack(maps), proba=np.stack(probas), grids=np.stack(grids))
 
 
+def write_ground_case(out):
+    """A sloping floor with boxes, stray returns below it and empty places."""
+    rng = np.random.default_rng(2)
+    p = rng.uniform(-11, 9, (6000, 3))
+    p = p[(p[:, 0] < 3) | (p[:, 1] > -2)]
+    p[:, 2] = 0.1 * p[:, 0] - 0.05 * p[:, 1] + rng.normal(0, 0.02, len(p))
+    box = (np.abs(p[:, 0] + 4) < 1.4) & (np.abs(p[:, 1] - 2) < 1.6)
+    p[box, 2] += rng.uniform(0.2, 1.8, box.sum())
+    stray = rng.random(len(p)) < 0.01
+    p[stray, 2] -= 2.0
+    far = np.array([[30.2, -20.7, 0.4], [30.3, -20.6, -3.0], [31.4, -20.1, 0.5], [32.1, -20.2, 0.6]])
+    p = np.concatenate([p, far])
+    ground = p[:, 2] - height_above_ground(p, max_slope=0.15)
+    np.savez(os.path.join(out, "ground.npz"), points=p, ground=ground)
+
+
 def frames_like(rng, n, shape):
     """Smooth random images that change over time."""
     h, w = shape[:2]
@@ -177,6 +194,7 @@ def main():
             egos = np.random.default_rng(i).uniform(-1, 1, (20, head.ego_dim)).astype(np.float32)
             write_case(out, f"trained{i}", head, ep.frames, egos, 64)
         return
+    write_ground_case(out)
     rng = np.random.default_rng(0)
     cases = {
         # odd sizes on purpose: grid not a multiple of the 4-cell block, hidden

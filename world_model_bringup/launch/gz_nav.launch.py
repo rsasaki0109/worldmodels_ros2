@@ -85,8 +85,8 @@ def _setup(context):
                  parameters=[sim, {"autostart": True, "node_names": NAV_NODES}])]),
     ]
     runtime = arg("wm_runtime")
-    if runtime not in ("python", "cpp"):
-        raise ValueError(f"wm_runtime must be python or cpp, got '{runtime}'")
+    if runtime not in ("python", "cpp", "lidar"):
+        raise ValueError(f"wm_runtime must be python, cpp or lidar, got '{runtime}'")
     if world_model and wm_nodes and runtime == "cpp":
         nodes.append(Node(
             package="world_model_runtime", executable="occupancy_node", output="screen",
@@ -94,6 +94,10 @@ def _setup(context):
             parameters=[sim, {"model_id": arg("model_id"), "occupancy_head": arg("head"),
                               "occupancy_frame": "base_link", "horizon": 4,
                               "min_period": float(arg("min_period"))}]))
+    elif world_model and wm_nodes and runtime == "lidar":
+        nodes.append(Node(
+            package="world_model_runtime", executable="lidar_forecast_node", output="screen",
+            remappings=[("points", "/lidar/points")], parameters=[sim]))
     elif world_model and wm_nodes:
         nodes += [
             # one BLAS thread: spinning BLAS workers on every core starve Nav2
@@ -126,7 +130,8 @@ def generate_launch_description():
         DeclareLaunchArgument("wm_nodes", default_value="true",
                               description="with world_model: start the world model node(s)"),
         DeclareLaunchArgument("wm_runtime", default_value="python",
-                              description="python (runtime_node + bag_relay) | cpp (occupancy_node; pixels | .gguf)"),
+                              description="python (runtime_node + bag_relay) | cpp (occupancy_node; pixels | .gguf) | lidar "
+                                          "(lidar_forecast_node: needs no head)"),
         DeclareLaunchArgument("wm_mode", default_value="graded",
                               description="how the prediction reaches Nav2: graded | lethal (WorldModelLayer "
                                           "in the costmaps) | critic (time-indexed MPPI critic)"),
