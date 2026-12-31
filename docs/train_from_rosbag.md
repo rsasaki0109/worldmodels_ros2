@@ -17,6 +17,10 @@ Moving people therefore appear where they really went. Install the Python packag
 # bag has no CameraInfo
 ```
 
+With a 3D LiDAR on the robot, first try the
+[LiDAR forecast on your recording](../world_model_runtime/README.md#on-your-own-recording):
+it needs no training, and predicts better than our camera heads.
+
 Then look at the trained head on a recording, best one it was not trained on:
 
 ```bash

@@ -23,6 +23,26 @@ To see it in RViz on a bundled recording, without a robot or Gazebo:
 
 It needs TF from `odom` and `base_link` to the LiDAR, as Nav2 does.
 
+### On your own recording
+
+```bash
+ros2 launch world_model_viz lidar_forecast_bag.launch.py bag:=my_run
+```
+
+The rosbag2 needs:
+
+- a 3D LiDAR (`PointCloud2`);
+- where the LiDAR is on the robot, in `/tf_static`;
+- how the robot moves: `nav_msgs/Odometry`, or TF from a fixed frame such as `odom`.
+
+Topics, frames and the height of the ground are found in the bag, and printed at the start.
+Name one if the wrong one is picked; `ros2 launch … --show-args` lists the options. Useful
+ones: `start:=60` skips the first minute; `min_range:=0.6` leaves out points that hit the
+robot itself or its driver. Tried on a wheeled robot (CrowdBot) and a walking one
+(GrandTour's ANYmal). Convert a ROS 1 `.bag` with `rosbags-convert` first.
+
+### Results and limits
+
 **How good is it?** On recordings of real places, against the same LiDAR labels as the
 trained heads (IoU on visible cells, 12 m ahead, ±6 m):
 

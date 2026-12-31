@@ -8,7 +8,8 @@ import yaml
 from sensor_msgs.msg import Image
 
 from world_model_viz.bag_adapter_node import ego_motion, to_rgb
-from world_model_viz.bag_setup import IMAGE_TYPES, pick, read_head, rviz_config
+from world_model_viz.bag_setup import (IMAGE_TYPES, find_transform, ground_under_robot, lidar_rviz_config,
+                                       pick, read_head, read_lidar_bag, rviz_config)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HEAD = os.path.join(HERE, "..", "demo", "occupancy_head_gz.npz")
@@ -53,6 +54,48 @@ def test_rviz_config():
     assert d["Camera"]["Topic"]["Value"] == "/a/image"
     view = vm["Views"]["Current"]
     assert view["Distance"] == 26 and view["Focal Point"] == {"X": 10, "Y": 0, "Z": 0}
+
+
+def test_lidar_rviz_config():
+    with open(os.path.join(HERE, "..", "rviz", "lidar_forecast.rviz")) as f:
+        text = f.read()
+    vm = yaml.safe_load(lidar_rviz_config(text, "/velodyne", "body_ground", "map"))["Visualization Manager"]
+    d = {x["Name"]: x for x in vm["Displays"]}
+    assert vm["Global Options"]["Fixed Frame"] == "map"
+    assert d["Grid"]["Reference Frame"] == d["Robot"]["Reference Frame"] == "body_ground"
+    assert d["Grid"]["Offset"]["X"] == 0 and vm["Views"]["Current"]["Target Frame"] == "body_ground"
+    assert d["LiDAR"]["Topic"]["Value"] == "/velodyne"
+    assert d["LiDAR"]["Topic"]["Reliability Policy"] == "Best Effort"
+
+
+def test_find_transform():
+    move = np.eye(4)
+    move[:3, 3] = [1, 2, 3]
+    edges = {("odom", "base"): move, ("base", "mast"): move, ("base", "lidar"): move, ("x", "y"): move}
+    np.testing.assert_allclose(find_transform(edges, "odom", "lidar")[:3, 3], [2, 4, 6])
+    np.testing.assert_allclose(find_transform(edges, "lidar", "mast")[:3, 3], [0, 0, 0])
+    assert find_transform(edges, "odom", "y") is None
+
+
+def test_ground_under_robot():
+    rng = np.random.default_rng(0)
+    xy = rng.uniform(-6, 6, (6000, 2))
+    ground = np.c_[xy, -0.5 + 0.1 * xy[:, 0] + rng.normal(0, 0.01, 6000)]          # a ramp
+    wall = np.c_[rng.uniform(-6, 6, 2000), np.full(2000, 3.0), rng.uniform(-0.5, 2, 2000)]
+    height, rough = ground_under_robot(np.r_[ground, wall])
+    assert abs(height + 0.5) < 0.08 and rough < 0.05
+    assert ground_under_robot(ground[:20]) is None
+
+
+def test_read_lidar_bag():
+    demo = os.path.join(HERE, "..", "demo")
+    bag = read_lidar_bag(os.path.join(demo, "gz_walkers"))
+    assert (bag["lidar"], bag["odom"], bag["base"], bag["fixed"]) == ("/lidar/points", "", "base_link", "odom")
+    assert abs(bag["ground_z"]) < 0.05 and list(bag["static"]) == [("base_link", "lidar")]
+    with pytest.raises(RuntimeError, match="how the robot moves.*camera_optical"):
+        read_lidar_bag(os.path.join(demo, "gz_crossing"))        # neither odometry nor its TF
+    with pytest.raises(RuntimeError, match="ROS 1"):
+        read_lidar_bag("run.bag")
 
 
 def test_to_rgb():
