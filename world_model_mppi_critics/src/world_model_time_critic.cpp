@@ -16,6 +16,7 @@ void WorldModelTimeCritic::initialize()
   getParam(topic_, "topic", std::string("/world_model_runtime/future_occupancy"));
   getParam(occupied_threshold_, "occupied_threshold", 50);
   getParam(radius_, "radius", 0.55);
+  getParam(by_probability_, "by_probability", false);
   getParam(cost_weight_, "cost_weight", 60.0);
   getParam(cost_power_, "cost_power", 1);
   getParam(max_age_, "max_age", 1.0);
@@ -35,7 +36,8 @@ void WorldModelTimeCritic::initialize()
 }
 
 WorldModelTimeCritic::Step WorldModelTimeCritic::prepareStep(
-  const nav_msgs::msg::OccupancyGrid & grid, int threshold, double radius)
+  const nav_msgs::msg::OccupancyGrid & grid, int threshold, double radius,
+  bool by_probability)
 {
   Step st;
   st.width = grid.info.width;
@@ -52,7 +54,9 @@ WorldModelTimeCritic::Step WorldModelTimeCritic::prepareStep(
   const int w = static_cast<int>(st.width), h = static_cast<int>(st.height);
   for (int j = 0; j < h; ++j) {
     for (int i = 0; i < w; ++i) {
-      if (grid.data[j * w + i] < threshold) {continue;}
+      const int value = grid.data[j * w + i];
+      if (value < threshold) {continue;}
+      const auto mark = static_cast<unsigned char>(by_probability ? std::clamp(value, 0, 100) : 1);
       for (int dj = -r; dj <= r; ++dj) {
         const int jj = j + dj;
         if (jj < 0 || jj >= h) {continue;}
@@ -62,7 +66,7 @@ WorldModelTimeCritic::Step WorldModelTimeCritic::prepareStep(
           // cell-centre distance, so a radius below one cell still marks the cell itself
           const double dx = di * st.resolution, dy = dj * st.resolution;
           if (dx * dx + dy * dy <= r2 + 1e-9) {
-            st.occupied[jj * w + ii] = 1;
+            st.occupied[jj * w + ii] = std::max(st.occupied[jj * w + ii], mark);
           }
         }
       }
@@ -92,7 +96,7 @@ void WorldModelTimeCritic::occupancyCallback(
   p->stamp = msg->header.stamp;
   p->dt = msg->dt > 0.0 ? msg->dt : 0.5;
   for (const auto & g : msg->grids) {
-    p->steps.push_back(prepareStep(g, occupied_threshold_, radius_));
+    p->steps.push_back(prepareStep(g, occupied_threshold_, radius_, by_probability_));
   }
   std::lock_guard<std::mutex> lock(mutex_);
   prediction_ = p;
@@ -153,8 +157,9 @@ void WorldModelTimeCritic::score(mppi::CriticData & data)
   const size_t batch = X.shape(0), steps = X.shape(1);
   const int horizon = static_cast<int>(p->steps.size());
   const double dt = data.model_dt;
+  const double unit = by_probability_ ? 0.01 : 1.0;
   for (size_t b = 0; b < batch; ++b) {
-    double overlap = 0.0;   // seconds this trajectory spends in predicted occupancy
+    double overlap = 0.0;   // (expected) seconds this trajectory spends in occupancy
     for (size_t j = 0; j < steps; ++j) {
       const double tau = age + (j + 1) * dt;
       const int k = stepIndex(tau, p->dt, horizon);
@@ -169,9 +174,8 @@ void WorldModelTimeCritic::score(mppi::CriticData & data)
       const double gx = c * wx + s * wy, gy = -s * wx + c * wy;
       const double fi = (gx - st.origin_x) / st.resolution, fj = (gy - st.origin_y) / st.resolution;
       if (fi < 0.0 || fj < 0.0 || fi >= st.width || fj >= st.height) {continue;}
-      if (st.occupied[static_cast<size_t>(fj) * st.width + static_cast<size_t>(fi)]) {
-        overlap += dt;
-      }
+      overlap += dt * unit *
+        st.occupied[static_cast<size_t>(fj) * st.width + static_cast<size_t>(fi)];
     }
     if (overlap > 0.0) {
       data.costs(b) += static_cast<float>(cost_weight_ * std::pow(overlap, cost_power_));

@@ -40,6 +40,43 @@ struct Map
   }
 };
 
+// one way an obstacle may have moved after some time
+struct Option
+{
+  double dx, dy, weight;
+};
+
+// Where an obstacle may be after `time`: it goes on at (vx, vy), or changes once on the
+// way, at any time, and goes on from there. `speed`: of a standing one that sets off.
+std::vector<Option> options(double vx, double vy, double speed, double rate, double time)
+{
+  struct Turn {double angle, scale, weight;};
+  static constexpr double kEighth = 0.78539816339744831;
+  static const std::vector<Turn> kWalking = {{0.0, 0.0, 0.3}, {kEighth, 1.0, 0.2},
+    {-kEighth, 1.0, 0.2}, {2 * kEighth, 1.0, 0.1}, {-2 * kEighth, 1.0, 0.1},
+    {4 * kEighth, 1.0, 0.1}};
+  static const std::vector<Turn> kStanding = [] {
+      std::vector<Turn> all;
+      for (int k = 0; k < 8; ++k) {all.push_back({k * kEighth, 1.0, 0.125});}
+      return all;
+    }();
+  constexpr int kTimes = 4;
+  const double same = std::exp(-rate * time);
+  std::vector<Option> out{{vx * time, vy * time, same}};
+  const bool standing = vx == 0.0 && vy == 0.0;
+  for (int k = 0; k < kTimes; ++k) {
+    // equally likely moments of the change
+    const double at = -std::log(1.0 - (1.0 - same) * (k + 0.5) / kTimes) / rate;
+    for (const Turn & turn : standing ? kStanding : kWalking) {
+      const double c = std::cos(turn.angle) * turn.scale, s = std::sin(turn.angle) * turn.scale;
+      const double ax = standing ? speed : vx, ay = standing ? 0.0 : vy;
+      out.push_back({vx * at + (c * ax - s * ay) * (time - at),
+          vy * at + (s * ax + c * ay) * (time - at), (1.0 - same) * turn.weight / kTimes});
+    }
+  }
+  return out;
+}
+
 }  // namespace
 
 std::vector<double> ground_height(const std::vector<Point3> & points, double max_slope)
@@ -121,6 +158,8 @@ LidarForecaster::LidarForecaster(const LidarForecastParams & params)
     positive(p_.window) && positive(p_.cell) && positive(p_.max_speed) && positive(p_.max_size),
     "sizes, times and speeds must be positive");
   require(std::isfinite(p_.origin_x) && std::isfinite(p_.origin_y), "the origin must be finite");
+  require(p_.change_rate >= 0.0 && std::isfinite(p_.change_rate) && p_.remember >= 0.0 &&
+    std::isfinite(p_.remember), "change_rate and remember must not be negative");
   require(p_.window <= p_.compare_after, "window must not be longer than compare_after");
   window_ns_ = std::llround(p_.window * 1e9);
   compare_ns_ = std::llround(p_.compare_after * 1e9);
@@ -141,6 +180,7 @@ void LidarForecaster::add_scan(std::int64_t stamp_ns, std::vector<Point2> points
 {
   if (!scans_.empty() && stamp_ns < scans_.back().stamp) {
     scans_.clear();
+    movers_.clear();
   }
   scans_.push_back({stamp_ns, std::move(points)});
   while (scans_.front().stamp <= stamp_ns - compare_ns_ - window_ns_) {
@@ -205,6 +245,15 @@ std::vector<std::int8_t> LidarForecaster::predict(double x, double y, double yaw
   std::vector<int> label(a.hit.size(), -1);
   std::vector<Point2> velocity;
   std::vector<int> member;
+  const std::int64_t stamp = scans_.back().stamp;
+  struct Uncertain                             // an obstacle that may change its motion
+  {
+    int id;
+    double speed;
+    std::vector<int> cells;
+  };
+  std::vector<Uncertain> uncertain;
+  std::vector<Mover> movers;
   for (int start = 0; start < n * n; ++start) {
     if (!a.hit[start] || label[start] >= 0) {continue;}
     const int id = static_cast<int>(velocity.size());
@@ -259,21 +308,104 @@ std::vector<std::int8_t> LidarForecaster::predict(double x, double y, double yaw
       velocity[id] = {best_i * p_.cell / p_.compare_after, best_j * p_.cell / p_.compare_after};
       ++moving_;
     }
+    if (p_.change_rate > 0.0) {
+      Point2 at{0.0, 0.0};
+      for (const int c : member) {
+        at[0] += (x0 + (c % n + 0.5) * p_.cell) / member.size();
+        at[1] += (y0 + (c / n + 0.5) * p_.cell) / member.size();
+      }
+      // the nearest one from before within reach is the same obstacle
+      auto same = movers_.end();
+      double nearest = 0.0;
+      for (auto m = movers_.begin(); m != movers_.end(); ++m) {
+        const double far = std::hypot(m->at[0] - at[0], m->at[1] - at[1]);
+        if (far <= 0.4 + m->speed * (stamp - m->seen) * 1e-9 && (same == movers_.end() || far < nearest)) {
+          same = m;
+          nearest = far;
+        }
+      }
+      double speed = std::hypot(velocity[id][0], velocity[id][1]);
+      if (speed > 0.0) {
+        if (same != movers_.end()) {
+          // its usual speed, over about 2 s: just before a stop the measured one drops
+          speed += (same->speed - speed) * std::exp(-(stamp - same->seen) * 1e-9 / 2.0);
+        }
+        movers.push_back({at, speed, stamp, stamp});
+      } else if (same != movers_.end()) {
+        speed = same->speed;
+        movers.push_back({at, speed, same->moved, stamp});
+      }
+      if (same != movers_.end()) {movers_.erase(same);}
+      if (speed > 0.0) {uncertain.push_back({id, speed, member});}
+    }
+  }
+  // keep those that are hidden for a moment
+  for (const auto & m : movers_) {
+    if (stamp - m.seen < 1000000000) {movers.push_back(m);}
+  }
+  movers_.clear();
+  for (const auto & m : movers) {
+    if (stamp - m.moved <= p_.remember * 1e9) {movers_.push_back(m);}
   }
 
   const double c = std::cos(yaw), s = std::sin(yaw);
-  for (std::size_t k = 0; k < now.size(); ++k) {
-    if (cell_of[k] < 0) {continue;}
-    const Point2 & v = velocity[label[cell_of[k]]];
-    for (int t = 0; t < p_.horizon; ++t) {
-      const double dx = now[k][0] + v[0] * (t + 1) * p_.dt - x;
-      const double dy = now[k][1] + v[1] * (t + 1) * p_.dt - y;
+  const auto grid_cell = [&](double px, double py) {       // -1 outside
+      const double dx = px - x, dy = py - y;
       const double col = std::floor((c * dx + s * dy - p_.origin_x) / p_.resolution);
       const double row = std::floor((-s * dx + c * dy - p_.origin_y) / p_.resolution);
-      if (col >= 0 && row >= 0 && col < p_.cols && row < p_.rows) {
-        out[t * cells + static_cast<std::size_t>(row) * p_.cols + static_cast<std::size_t>(col)] =
-          100;
+      return col >= 0 && row >= 0 && col < p_.cols && row < p_.rows ?
+             static_cast<int>(row) * p_.cols + static_cast<int>(col) : -1;
+    };
+  std::vector<std::uint8_t> is_uncertain(velocity.size(), 0);
+  if (!uncertain.empty()) {
+    std::vector<std::vector<Point2>> points(velocity.size());
+    for (const auto & u : uncertain) {is_uncertain[u.id] = 1;}
+    for (std::size_t k = 0; k < now.size(); ++k) {
+      if (cell_of[k] >= 0 && is_uncertain[label[cell_of[k]]]) {
+        points[label[cell_of[k]]].push_back(now[k]);
       }
+    }
+    std::vector<float> free(cells), hit(cells);            // free: chance that nobody is there
+    std::vector<int> last(cells), touched;
+    std::vector<Point2> centres;
+    for (int t = 0; t < p_.horizon; ++t) {
+      std::fill(free.begin(), free.end(), 1.0F);
+      std::fill(last.begin(), last.end(), -1);
+      int serial = 0;
+      for (const auto & u : uncertain) {
+        const Point2 & v = velocity[u.id];
+        centres.clear();
+        for (const int m : u.cells) {
+          centres.push_back({x0 + (m % n + 0.5) * p_.cell, y0 + (m / n + 0.5) * p_.cell});
+        }
+        touched.clear();
+        const auto ways = options(v[0], v[1], u.speed, p_.change_rate, (t + 1) * p_.dt);
+        for (std::size_t w = 0; w < ways.size(); ++w, ++serial) {
+          for (const Point2 & q : w == 0 ? points[u.id] : centres) {
+            const int g = grid_cell(q[0] + ways[w].dx, q[1] + ways[w].dy);
+            if (g < 0 || last[g] == serial) {continue;}
+            last[g] = serial;
+            if (hit[g] == 0.0F) {touched.push_back(g);}
+            hit[g] += static_cast<float>(ways[w].weight);
+          }
+        }
+        for (const int g : touched) {
+          free[g] *= 1.0F - std::min(hit[g], 1.0F);
+          hit[g] = 0.0F;
+        }
+      }
+      for (std::size_t g = 0; g < cells; ++g) {
+        out[t * cells + g] = static_cast<std::int8_t>(std::lround(100.0F * (1.0F - free[g])));
+      }
+    }
+  }
+  for (std::size_t k = 0; k < now.size(); ++k) {
+    if (cell_of[k] < 0 || is_uncertain[label[cell_of[k]]]) {continue;}
+    const Point2 & v = velocity[label[cell_of[k]]];
+    for (int t = 0; t < p_.horizon; ++t) {
+      const double time = (t + 1) * p_.dt;
+      const int g = grid_cell(now[k][0] + v[0] * time, now[k][1] + v[1] * time);
+      if (g >= 0) {out[t * cells + g] = 100;}
     }
   }
   return out;

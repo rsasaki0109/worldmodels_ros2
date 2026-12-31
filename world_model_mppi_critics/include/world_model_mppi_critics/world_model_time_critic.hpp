@@ -37,7 +37,8 @@ public:
   {
     unsigned int width{0}, height{0};
     double resolution{0.0}, origin_x{0.0}, origin_y{0.0};
-    std::vector<unsigned char> occupied;   // row-major, 1 = within `radius`
+    std::vector<unsigned char> occupied;   // row-major, 1 = within `radius`, or with
+                                           // `by_probability` the highest value there
   };
 
   /** One prepared prediction. */
@@ -50,7 +51,9 @@ public:
   };
 
   /** Dilate one grid's cells >= threshold by `radius` (m). Exposed for tests. */
-  static Step prepareStep(const nav_msgs::msg::OccupancyGrid & grid, int threshold, double radius);
+  static Step prepareStep(
+    const nav_msgs::msg::OccupancyGrid & grid, int threshold, double radius,
+    bool by_probability = false);
 
   /**
    * Index of the prediction step for a point `tau` seconds after the
@@ -70,6 +73,7 @@ protected:
   std::string topic_;
   int occupied_threshold_{50};
   double radius_{0.55};
+  bool by_probability_{false};
   double cost_weight_{60.0};
   int cost_power_{1};
   double max_age_{1.0};

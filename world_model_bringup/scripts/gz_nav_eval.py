@@ -48,7 +48,8 @@ from world_model_msgs.msg import FutureOccupancy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAV_NODES = ["controller_server", "planner_server", "behavior_server", "bt_navigator"]
-WM_MODE = {"wm": "graded", "wm_lethal": "lethal", "wm_critic": "critic"}
+WM_MODE = {"wm": "graded", "wm_lethal": "lethal", "wm_critic": "critic",
+           "wm_critic_prob": "critic_prob"}
 PED_START = "/ground_truth/ped_start"   # peds start (with their seeded delays) on the goal
 
 
@@ -191,8 +192,8 @@ def run_episode(node, cond, seed, a, logdir):
         else:
             return {**res, "error": f"real-time factor {rtf:.2f}, not {a.rtf}"}
         wm = "true" if cond.startswith("wm") else "false"
-        procs.append(_launch(["gz_nav.launch.py", f"world_model:={wm}", "wm_nodes:=false",
-                              f"wm_mode:={WM_MODE[cond]}" if cond in WM_MODE else "wm_mode:=graded"], log))
+        mode = f"wm_mode:={WM_MODE.get(cond, 'graded')}"
+        procs.append(_launch(["gz_nav.launch.py", f"world_model:={wm}", "wm_nodes:=false", mode], log))
         if not node.spin_until(node.nav_active, 120) or not node.nav.wait_for_server(timeout_sec=30):
             return {**res, "error": "nav2 did not come up"}
         if cond.startswith("wm"):
@@ -200,7 +201,7 @@ def run_episode(node, cond, seed, a, logdir):
             # can starve its service calls
             procs.append(_launch(["gz_nav.launch.py", "nav:=false", "world_model:=true",
                                   f"model_id:={a.model_id}", f"min_period:={a.min_period}",
-                                  f"wm_runtime:={a.runtime}"]
+                                  f"wm_runtime:={a.runtime}", mode]
                                  # ros2 launch rejects an empty value
                                  + ([f"head:={a.head}"] if a.head else []), log))
             node.occ = 0
