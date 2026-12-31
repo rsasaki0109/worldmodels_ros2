@@ -99,16 +99,29 @@ a pedestrian will occupy 1.5 s ahead that the head predicts.
   - The same baseline gave 23 contacts in the earlier run, so run-to-run
     spread is as large as these effects.
 
+First [install everything and the Python packages for
+training](install.md#everything-nav2-plugins-gazebo-all-demos).
+
 ```bash
-# world + data collection (headless; CPU only)
-ros2 launch world_model_bringup gz_crossing.launch.py record:=/data/gz/run0 drive:=300 seed:=0
+# world + data collection: four drives of 5 minutes (headless; CPU only)
+mkdir -p ~/gz
+for i in 0 1 2 3; do
+    ros2 launch world_model_bringup gz_crossing.launch.py record:=$HOME/gz/run$i drive:=300 seed:=$i
+done
 ~/wm_venv/bin/python world_model_py/test/train_occupancy_head.py --data rosbag \
-    --bags /data/gz/run0 /data/gz/run1 /data/gz/run2 /data/gz/run3 --encoder pixels --out gz_head
+    --bags ~/gz/run0 ~/gz/run1 ~/gz/run2 ~/gz/run3 --encoder pixels --out gz_head
 # closed loop: baseline vs + WorldModelLayer / + WorldModelTimeCritic, same seeds
 python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \
     --episodes 15 --conditions baseline,wm_lethal,wm,wm_critic --head gz_head/occupancy_head_pixels.npz \
     --out gz_eval.json --ros-args -p use_sim_time:=true
 ```
+
+The four drives take about 20 minutes and 2 GB. The evaluation takes about 3.5 minutes
+per episode on a 4-core CPU, so 15 episodes of 4 conditions take about 3.5 hours. It
+continues where it stopped if you start it again with the same `--out`.
+
+For a quick try without recording or training, use the head that ships for the demo and
+one episode: `--episodes 1 --head world_model_viz/demo/occupancy_head_gz.npz`.
 
 **The C++ node in the same loop.** `wm_runtime:=cpp` (`gz_nav_eval.py --runtime
 cpp`) serves the head from

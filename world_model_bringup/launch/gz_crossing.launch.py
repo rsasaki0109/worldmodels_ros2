@@ -8,7 +8,7 @@ Topics: /camera/image_raw, /camera/camera_info, /lidar/points, /odom, /tf,
 
 Collect a training rosbag (JPEG images, for ``train_occupancy_head.py --data rosbag``):
 
-    ros2 launch world_model_bringup gz_crossing.launch.py record:=/data/gz/run0 drive:=300 seed:=0
+    ros2 launch world_model_bringup gz_crossing.launch.py record:=$HOME/gz/run0 drive:=300 seed:=0
 
 ``drive:=N`` wanders the robot around for N s of sim time (gz_data_drive.py);
 ``record:=DIR`` records camera (compressed), camera_info, LiDAR, odom, TF and
@@ -20,10 +20,8 @@ import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, OpaqueFunction,
-                            RegisterEventHandler, SetEnvironmentVariable, TimerAction)
-from launch.event_handlers import OnProcessExit
-from launch.events import Shutdown
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, OpaqueFunction,
+                            SetEnvironmentVariable, Shutdown, TimerAction)
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -46,19 +44,21 @@ def _optional(context, share):
                           f"echo 'real_time_factor set to {rtf}' && exit 0; sleep 1; done; "
                           "echo 'FAILED to set real_time_factor' >&2; exit 1"], output="screen")]))
     if record:
+        # without the images or the recorder the drive is useless: stop, don't go on
+        stop = lambda what: Shutdown(reason=f"{what} exited")  # noqa: E731
         out.append(Node(package="image_transport", executable="republish", name="camera_compress",
                         parameters=[{"use_sim_time": True, "in_transport": "raw", "out_transport": "compressed"}],
-                        remappings=[("in", "/camera/image_raw"), ("out/compressed", "/camera/image_raw/compressed")]))
+                        remappings=[("in", "/camera/image_raw"), ("out/compressed", "/camera/image_raw/compressed")],
+                        on_exit=stop("the image compressor")))
         ros2 = [sys.executable, shutil.which("ros2") or "ros2"]
         out.append(ExecuteProcess(cmd=ros2 + ["bag", "record", "-s", "sqlite3", "-o", record] + RECORD_TOPICS,
-                                  output="screen"))
+                                  output="screen", on_exit=stop("the recorder")))
     if drive:
-        drv = ExecuteProcess(cmd=[sys.executable, os.path.join(share, "scripts", "gz_data_drive.py"),
-                                  "--duration", drive, "--seed", LaunchConfiguration("seed").perform(context),
-                                  "--ros-args", "-p", "use_sim_time:=true"], output="screen")
         # the drive ends the run: shut everything down (closes the bag cleanly)
-        out += [drv, RegisterEventHandler(OnProcessExit(target_action=drv,
-                                                        on_exit=[EmitEvent(event=Shutdown(reason="drive done"))]))]
+        out.append(ExecuteProcess(cmd=[sys.executable, os.path.join(share, "scripts", "gz_data_drive.py"),
+                                       "--duration", drive, "--seed", LaunchConfiguration("seed").perform(context),
+                                       "--ros-args", "-p", "use_sim_time:=true"],
+                                  output="screen", on_exit=Shutdown(reason="drive done")))
     return out
 
 
