@@ -68,6 +68,9 @@ the measure (contact time) and the test were fixed before the runs:
 - An earlier run of `critic` on 15 other seeds was too small to show this: 5 seeds shorter,
   4 longer, 9 to 4 episodes with a contact. Over all 45 seeds it is 23 and 8 (p = 0.01).
 
+With Nav2's default controller parameters, and straight walkers, `critic_prob` helps as well:
+[numbers](nav2.md#avoid-moving-people-on-your-own-robot).
+
 These pedestrians never avoid the robot, and change more abruptly than most people do.
 
 ### The forecast with probabilities

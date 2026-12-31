@@ -16,6 +16,8 @@ The README is now an overview; the details, results included, moved to `docs/`.
   In the Gazebo world (`gz_nav.launch.py wm_runtime:=lidar`), with the MPPI critic,
   episodes with a pedestrian contact fell from 14 to 2 of 15 when they walk straight,
   and from 20 to 12 of 30 when they stop and turn abruptly.
+- [Guide](docs/nav2.md#avoid-moving-people-on-your-own-robot): the LiDAR forecast in the Nav2
+  of your own robot.
 - **The forecast as probabilities**: `lidar_forecast_node` has `change_rate` (people may stop,
   turn or set off again; off by default) and `WorldModelTimeCritic` has `by_probability`.
   `gz_nav.launch.py wm_mode:=critic_prob` uses both: as few contacts as `critic`, and with
