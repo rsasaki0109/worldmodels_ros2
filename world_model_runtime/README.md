@@ -34,10 +34,11 @@ It is better at every step on all 8 recordings. In the market street, 17% of the
 cells 1 s ahead are more than a cell away from any forecast one, against 31% for the
 held map. A scan takes 2 to 5 ms on one CPU core.
 
-**Does it help Nav2?** In our Gazebo world with crossing pedestrians, episodes with a
-contact fell from 14 to 2 of 15 with
-[`WorldModelTimeCritic`](../world_model_mppi_critics/README.md) (MPPI)
-([details and limits](../docs/gazebo_closed_loop.md#with-the-lidar-forecast-far-fewer-contacts)).
+**Does it help Nav2?** In our Gazebo world, with
+[`WorldModelTimeCritic`](../world_model_mppi_critics/README.md) (MPPI), episodes with a
+contact fell from 14 to 2 of 15 when the pedestrians walk straight. When they stop and turn
+abruptly, the robot keeps more distance, but we could not show less contact
+([details and limits](../docs/gazebo_closed_loop.md#with-the-lidar-forecast)).
 Do not feed it to `WorldModelLayer` with every cell `LETHAL`: the robot often gave up.
 
 **What it cannot do.** People who turn, stop or start surprise it. It does not know what
