@@ -10,6 +10,19 @@ For a robot that already runs Nav2 on ROS 2 Jazzy with the **MPPI controller** a
 > tested it on a real robot. Keep your safety scanner, speed limits and emergency stop, and
 > try it at low speed first.
 
+**What to expect.** We ran the commands and parameters of this page in our Gazebo world, on top
+of Nav2's own default controller parameters (`nav2_bringup` 1.3.14), with pedestrians who walk
+straight and never give way:
+
+| 15 seeds each | success | episodes with a contact | contact time | closest approach (mean) | time to goal |
+|---|---|---|---|---|---|
+| Nav2 defaults | 15/15 | 11/15 | 19.1 s | −0.19 m | 49.6 s |
+| **with this page** | 15/15 | **3/15** | **5.0 s** | **+0.30 m** | 50.8 s |
+
+Contact time is shorter on 10 seeds and longer on 2 (sign test p = 0.04; measure and test fixed
+before the runs). With people who stop and turn abruptly, expect less: 20 to 12 of 30 episodes
+with our own controller parameters.
+
 ### 1. Look at a recording first
 
 [See the forecast on a rosbag2 of your robot](../world_model_runtime/README.md#on-your-own-recording).
