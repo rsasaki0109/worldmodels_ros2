@@ -76,6 +76,8 @@ def generate_launch_description():
                               description="peds wait for std_msgs/Empty here (empty: walk at once)"),
         DeclareLaunchArgument("ped_seed", default_value="0",
                               description="> 0: random per-ped start delays (closed-loop episodes)"),
+        DeclareLaunchArgument("ped_motion", default_value="straight",
+                              description="straight | irregular (stop, turn and change speed at random)"),
         SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", gz_dir),
         ExecuteProcess(cmd=["gz", "sim", "-s", "-r", "--headless-rendering", world], output="screen"),
         Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",
@@ -90,6 +92,7 @@ def generate_launch_description():
                             os.path.join(gz_dir, "wm_crossing_peds.json"),
                             "--ros-args", "-p", "use_sim_time:=true",
                             "-p", ["seed:=", LaunchConfiguration("ped_seed")],
+                            "-p", ["motion:=", LaunchConfiguration("ped_motion")],
                             # quoted: rcl rejects an empty value
                             "-p", ["start_topic:='", LaunchConfiguration("ped_start_topic"), "'"]], output="screen"),
         OpaqueFunction(function=_optional, kwargs={"share": share}),

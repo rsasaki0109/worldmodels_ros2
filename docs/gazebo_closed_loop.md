@@ -5,10 +5,16 @@
 0.5–0.8 m/s. The pedestrians do not react to the robot. The robot carries a
 camera and a 16-beam LiDAR.
 
-## With the LiDAR forecast: far fewer contacts
+## With the LiDAR forecast
 
 [`lidar_forecast_node`](../world_model_runtime/README.md#lidar_forecast_node) needs no
-head and no training. 15 seeds, 0.3× speed, every condition in one session; the
+head and no training. With pedestrians who walk straight, it prevents most contacts. With
+pedestrians who stop and turn abruptly, the robot keeps more distance, but we could not
+show less contact.
+
+### Pedestrians who walk straight
+
+15 seeds, 0.3× speed, every condition in one session; the
 measure and the test were fixed before the runs:
 
 | 15 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
@@ -29,7 +35,7 @@ measure and the test were fixed before the runs:
   (its time to goal is the mean of the other 5). The graded layer was not tested.
 
 **This world suits the method.** Its pedestrians walk straight at a constant speed, which is
-just what the node assumes, and turn only at the walls. Real people turn and stop: on
+just what the node assumes, and turn only at the walls. The next section takes that away. On
 [real recordings](../world_model_runtime/README.md#lidar_forecast_node) the forecast is
 better than the held map, but by less. It has not been tested on a real robot. The
 camera head here is a weak one (IoU 0.44) and sees only ahead; the LiDAR sees all around.
@@ -39,6 +45,32 @@ python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts
     --episodes 15 --conditions baseline,wm_critic --runtime lidar \
     --out gz_eval_lidar.json --ros-args -p use_sim_time:=true
 ```
+
+### Pedestrians who stop, turn and change speed
+
+The same comparison with `--ped-motion irregular`: the pedestrians stop, change speed and
+direction, and turn back, all abruptly and at random times. "It goes on as it did" is then
+wrong by more than 0.5 m in 19% of moments after 1 s, and in 60% after 2 s. The walks
+depend only on the seed. The measure (contact time) and the test were fixed before the runs:
+
+| 15 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
+|---|---|---|---|---|---|---|
+| baseline (LiDAR obstacle layer) | 15/15 | 9/15 | 14 | 17.3 s | −0.08 m | 49.7 s |
+| LiDAR forecast + `WorldModelTimeCritic` | 15/15 | 4/15 | 8 | 7.3 s | +0.17 m | 51.1 s |
+| the same, but nothing is taken to move (control) | 15/15 | 10/15 | 15 | 17.5 s | −0.11 m | 52.1 s |
+
+- **Less contact is not shown.** The totals are lower, but contact time was shorter on 5
+  seeds and longer on 4 (sign test p = 1.0). Here the baseline has a contact in only 9
+  episodes, so 15 seeds can only show a large effect: a smaller one is neither shown nor
+  ruled out.
+- **The robot keeps more distance**: the closest approach is larger on 12 of 15 seeds than
+  the baseline's (p = 0.04), and on 14 of 15 than the control's (p = 0.001). These are
+  secondary measures, not corrected for looking at several.
+- **It sometimes makes things worse.** On 4 seeds the robot had more contact time with the
+  forecast than without.
+- It no longer costs time (faster on 7 seeds, slower on 8).
+
+These pedestrians change more abruptly than most people do, and never avoid the robot.
 
 ## With a camera head
 

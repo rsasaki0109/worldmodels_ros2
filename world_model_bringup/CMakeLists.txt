@@ -20,6 +20,7 @@ install(PROGRAMS
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_monitor_demo test/test_monitor_demo.py TIMEOUT 90)
+  ament_add_pytest_test(test_ped_mover test/test_ped_mover.py TIMEOUT 30)
 endif()
 
 ament_package()

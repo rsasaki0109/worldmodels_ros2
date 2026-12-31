@@ -14,7 +14,11 @@ The README is now an overview; the details, results included, moved to `docs/`.
   alone, for the same Nav2 plugins. No training, no weights. On 8 recordings of busy real
   streets it beats holding the current map at every step from 0.5 to 2 s.
   In the Gazebo world (`gz_nav.launch.py wm_runtime:=lidar`), with the MPPI critic,
-  episodes with a pedestrian contact fell from 14 to 2 of 15.
+  episodes with a pedestrian contact fell from 14 to 2 of 15 when they walk straight;
+  with irregular walkers, less contact is not shown.
+- **Irregular pedestrians in Gazebo**: `gz_nav_eval.py --ped-motion irregular` (or
+  `gz_crossing.launch.py ped_motion:=irregular`). They stop, turn and change speed at
+  random times, the same for every condition with the same seed.
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - **`occupancy_bag.launch.py`** (`world_model_viz`): your own rosbag2 and trained head
