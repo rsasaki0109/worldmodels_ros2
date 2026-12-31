@@ -14,8 +14,12 @@ The README is now an overview; the details, results included, moved to `docs/`.
   alone, for the same Nav2 plugins. No training, no weights. On 8 recordings of busy real
   streets it beats holding the current map at every step from 0.5 to 2 s.
   In the Gazebo world (`gz_nav.launch.py wm_runtime:=lidar`), with the MPPI critic,
-  episodes with a pedestrian contact fell from 14 to 2 of 15 when they walk straight;
-  with irregular walkers, less contact is not shown.
+  episodes with a pedestrian contact fell from 14 to 2 of 15 when they walk straight,
+  and from 20 to 12 of 30 when they stop and turn abruptly.
+- **The forecast as probabilities**: `lidar_forecast_node` has `change_rate` (people may stop,
+  turn or set off again; off by default) and `WorldModelTimeCritic` has `by_probability`.
+  `gz_nav.launch.py wm_mode:=critic_prob` uses both: as few contacts as `critic`, and with
+  straight walkers 3 s of delay instead of 16.
 - **Irregular pedestrians in Gazebo**: `gz_nav_eval.py --ped-motion irregular` (or
   `gz_crossing.launch.py ped_motion:=irregular`). They stop, turn and change speed at
   random times, the same for every condition with the same seed.

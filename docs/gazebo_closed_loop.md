@@ -8,9 +8,9 @@ camera and a 16-beam LiDAR.
 ## With the LiDAR forecast
 
 [`lidar_forecast_node`](../world_model_runtime/README.md#lidar_forecast_node) needs no
-head and no training. With pedestrians who walk straight, it prevents most contacts. With
-pedestrians who stop and turn abruptly, the robot keeps more distance, but we could not
-show less contact.
+head and no training. It prevents most contacts with pedestrians who walk straight, and
+some of those with pedestrians who stop and turn abruptly. We recommend `critic_prob`
+([below](#the-forecast-with-probabilities)): the same protection with less delay.
 
 ### Pedestrians who walk straight
 
@@ -50,27 +50,51 @@ python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts
 
 The same comparison with `--ped-motion irregular`: the pedestrians stop, change speed and
 direction, and turn back, all abruptly and at random times. "It goes on as it did" is then
-wrong by more than 0.5 m in 19% of moments after 1 s, and in 60% after 2 s. The walks
-depend only on the seed. The measure (contact time) and the test were fixed before the runs:
+wrong by more than 0.5 m in 19% of moments after 1 s, and in 60% after 2 s. 30 new seeds;
+the measure (contact time) and the test were fixed before the runs:
 
-| 15 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
+| 30 seeds each | success | episodes with a contact | contacts | contact time | closest approach (mean) | time to goal |
 |---|---|---|---|---|---|---|
-| baseline (LiDAR obstacle layer) | 15/15 | 9/15 | 14 | 17.3 s | −0.08 m | 49.7 s |
-| LiDAR forecast + `WorldModelTimeCritic` | 15/15 | 4/15 | 8 | 7.3 s | +0.17 m | 51.1 s |
-| the same, but nothing is taken to move (control) | 15/15 | 10/15 | 15 | 17.5 s | −0.11 m | 52.1 s |
+| baseline (LiDAR obstacle layer) | 30/30 | 20/30 | 25 | 41.6 s | −0.10 m | 48.9 s |
+| LiDAR forecast, `critic` | 30/30 | 12/30 | 14 | 15.6 s | +0.09 m | 48.9 s |
+| **LiDAR forecast with probabilities, `critic_prob`** | 30/30 | 12/30 | 13 | 10.5 s | +0.13 m | 50.2 s |
+| `critic` with the weight of `critic_prob` (control) | 30/30 | 12/30 | 14 | 14.4 s | +0.08 m | 49.9 s |
 
-- **Less contact is not shown.** The totals are lower, but contact time was shorter on 5
-  seeds and longer on 4 (sign test p = 1.0). Here the baseline has a contact in only 9
-  episodes, so 15 seeds can only show a large effect: a smaller one is neither shown nor
-  ruled out.
-- **The robot keeps more distance**: the closest approach is larger on 12 of 15 seeds than
-  the baseline's (p = 0.04), and on 14 of 15 than the control's (p = 0.001). These are
-  secondary measures, not corrected for looking at several.
-- **It sometimes makes things worse.** On 4 seeds the robot had more contact time with the
-  forecast than without.
-- It no longer costs time (faster on 7 seeds, slower on 8).
+- **The forecast still helps, but less than with straight walkers.** With `critic_prob`,
+  contact time is shorter than the baseline's on 18 seeds and longer on 4 (sign test
+  p = 0.004), and with `critic` as well (18 and 4).
+- **Probabilities make no difference to contacts here**: shorter than with `critic` on 8
+  seeds, longer on 7.
+- An earlier run of `critic` on 15 other seeds was too small to show this: 5 seeds shorter,
+  4 longer, 9 to 4 episodes with a contact. Over all 45 seeds it is 23 and 8 (p = 0.01).
 
-These pedestrians change more abruptly than most people do, and never avoid the robot.
+These pedestrians never avoid the robot, and change more abruptly than most people do.
+
+### The forecast with probabilities
+
+`wm_mode:=critic_prob` lets the forecast allow for people who stop, turn or set off again
+([`change_rate`](../world_model_runtime/README.md#lidar_forecast_node)), and lets the critic
+weight each cell by its probability. **With straight walkers it removes most of the delay**:
+
+| straight walkers, 15 seeds each | episodes with a contact | contact time | closest approach (mean) | time to goal |
+|---|---|---|---|---|
+| baseline | 14/15 | 24.8 s | −0.35 m | 48.8 s |
+| `critic` | 2/15 | 3.0 s | +0.15 m | 64.7 s |
+| **`critic_prob`** | 3/15 | 2.5 s | +0.39 m | **51.4 s** |
+| `critic` with the weight of `critic_prob` (control) | (running) | (running) | (running) | (running) |
+
+It reaches the goal sooner than `critic` on 14 of 15 seeds (p = 0.001), and
+(control running). Time was not the main measure, and the control was
+added after seeing part of this result. The first two rows are from an earlier session, with
+the same seeds. The weight (150) was chosen on 8 other seeds, and `change_rate` on real
+recordings, not in Gazebo.
+
+```bash
+python3 $(ros2 pkg prefix world_model_bringup)/share/world_model_bringup/scripts/gz_nav_eval.py \
+    --episodes 30 --first-seed 201 --conditions baseline,wm_critic,wm_critic_prob \
+    --runtime lidar --ped-motion irregular \
+    --out gz_eval_irregular.json --ros-args -p use_sim_time:=true
+```
 
 ## With a camera head
 

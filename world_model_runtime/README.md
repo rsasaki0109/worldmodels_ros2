@@ -35,13 +35,20 @@ cells 1 s ahead are more than a cell away from any forecast one, against 31% for
 held map. A scan takes 2 to 5 ms on one CPU core.
 
 **Does it help Nav2?** In our Gazebo world, with
-[`WorldModelTimeCritic`](../world_model_mppi_critics/README.md) (MPPI), episodes with a
-contact fell from 14 to 2 of 15 when the pedestrians walk straight. When they stop and turn
-abruptly, the robot keeps more distance, but we could not show less contact
+[`WorldModelTimeCritic`](../world_model_mppi_critics/README.md) (MPPI) and `change_rate` 0.3, episodes with a
+contact fell from 14 to 3 of 15 when the pedestrians walk straight, and from 20 to 12 of 30
+when they stop and turn abruptly
 ([details and limits](../docs/gazebo_closed_loop.md#with-the-lidar-forecast)).
 Do not feed it to `WorldModelLayer` with every cell `LETHAL`: the robot often gave up.
 
-**What it cannot do.** People who turn, stop or start surprise it. It does not know what
+**`change_rate`: 0.3 suits real crowds.** On 7 CrowdBot recordings, the squared error of
+the probabilities (Brier score) fell by 14 to 18% on every one, compared with one certain
+future. The value was chosen on the same recordings. Use it with a reader that takes
+probabilities, such as `WorldModelTimeCritic` with `by_probability`; `gz_nav.launch.py
+wm_mode:=critic_prob` sets both.
+
+**What it cannot do.** People who turn, stop or start surprise it, unless you set
+`change_rate`; even then it only knows that they may. It does not know what
 is behind other things. Anything over 2 m across counts as standing still, so cars and
 tight groups are not followed. Do not rely on it alone to keep people safe.
 
@@ -49,7 +56,7 @@ tight groups are not followed. Do not rely on it alone to keep people safe.
 |---|---|---|
 | sub | `points` | `sensor_msgs/PointCloud2` with float32 `x`, `y`, `z` |
 | sub | `/tf`, `/tf_static` | `fixed_frame` → `occupancy_frame` → the LiDAR |
-| pub | `/world_model_runtime/future_occupancy` | `world_model_msgs/FutureOccupancy`: 100 = occupied, 0 = not, or not seen |
+| pub | `/world_model_runtime/future_occupancy` | `world_model_msgs/FutureOccupancy`: 100 = occupied, 0 = not, or not seen (with `change_rate`: probability in percent) |
 
 | parameter | default | |
 |---|---|---|
@@ -57,6 +64,7 @@ tight groups are not followed. Do not rely on it alone to keep people safe.
 | `fixed_frame` | `odom` | a frame that does not move with the robot |
 | `rows`, `cols`, `resolution` | `48`, `48`, `0.25` | grid size (cells along y and x) and cell size (m) |
 | `origin_x`, `origin_y` | `-6.0`, `-6.0` | lower corner of the grid (m): by default the robot is in the middle |
+| `change_rate` | `0.0` | how often people stop, turn or set off again (per second). `0`: never, and cells are 0 or 100. Above it, cells are probabilities in percent; `0.3` leaves the cells of 50 and more as they were for 2 s |
 | `horizon`, `dt` | `4`, `0.5` | steps, and seconds per step |
 | `min_obstacle_height`, `max_obstacle_height` | `0.3`, `2.0` | points between these heights above the ground are obstacles (m) |
 | `ground_height` | `0.0` | the ground under the robot, in `occupancy_frame` (m): negative if that frame is in the body, as on legged robots |

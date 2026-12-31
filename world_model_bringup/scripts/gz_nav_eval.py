@@ -15,9 +15,10 @@ and records, from Gazebo ground truth:
 
 Conditions: ``baseline`` (LiDAR obstacle layer only), ``wm`` (+ the
 WorldModelLayer fed by a trained occupancy head, --head, with graded per-step
-costs), ``wm_lethal`` (the same, every predicted cell LETHAL) and
+costs), ``wm_lethal`` (the same, every predicted cell LETHAL),
 ``wm_critic`` (LiDAR-only costmaps; the prediction scores MPPI trajectories in
-time through ``WorldModelTimeCritic``). Peds do not react to
+time through ``WorldModelTimeCritic``) and ``wm_critic_prob`` (the same, by
+probability). Peds do not react to
 the robot and have no collision geometry, so contacts are counted, not
 simulated.
 
