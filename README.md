@@ -64,12 +64,11 @@ model the same way every time and get typed messages back.
 - **With a 3D LiDAR on the robot, use [`lidar_forecast_node`](world_model_runtime/README.md#lidar_forecast_node)
   instead of a camera head.** Adding the camera head to the LiDAR's map gained almost
   nothing in our tests.
-- **In Gazebo, the LiDAR forecast prevented most contacts with pedestrians, but only when
-  they walked straight.** With the MPPI critic, episodes with a contact fell from 14 to 2 of 15,
-  at 16 s more per run. With pedestrians who stop and turn abruptly, the robot keeps more
-  distance, but less contact is not shown (9 to 4 of 15, p = 1.0 for contact time). The
-  camera head did not prevent contacts even with straight walkers. Nothing here was tested
-  on a real robot ([details](docs/gazebo_closed_loop.md)).
+- **In Gazebo, the LiDAR forecast reduces contacts with pedestrians but does not end
+  them.** With the MPPI critic (`critic_prob`), episodes with a contact fell from 14 to 3
+  of 15 when they walk straight, and from 20 to 12 of 30 when they stop and turn abruptly.
+  The camera head did not prevent contacts even with straight walkers. Nothing here was
+  tested on a real robot ([details](docs/gazebo_closed_loop.md)).
 
 ## 1. See a trained head at work (RViz)
 

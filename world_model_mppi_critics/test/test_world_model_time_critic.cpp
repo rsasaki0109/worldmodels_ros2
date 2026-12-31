@@ -48,6 +48,17 @@ TEST(WorldModelTimeCritic, PrepareStepDilatesOccupiedCellsByRadius)
   EXPECT_EQ(n, 13);            // disk of radius 2 cells
 }
 
+TEST(WorldModelTimeCritic, PrepareStepKeepsTheHighestProbability)
+{
+  nav_msgs::msg::OccupancyGrid g;
+  g.info.width = 5;
+  g.info.height = 1;
+  g.info.resolution = 0.25;
+  g.data = {60, 0, 20, 4, 0};
+  const auto st = WorldModelTimeCritic::prepareStep(g, 5, 0.25, true);
+  EXPECT_EQ(st.occupied, (std::vector<unsigned char>{60, 60, 20, 20, 0}));
+}
+
 TEST(WorldModelTimeCritic, PrepareStepToleratesBadGrids)
 {
   nav_msgs::msg::OccupancyGrid g;

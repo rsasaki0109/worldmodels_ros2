@@ -34,7 +34,8 @@ class _NoAliases(yaml.SafeDumper):
         return True
 
 
-WM_MODES = ("graded", "lethal", "critic")
+WM_MODES = ("graded", "lethal", "critic", "critic_prob")
+CHANGE_RATE = 0.3      # 1/s, how often people stop or turn: measured on real crowds
 
 
 def _params(src: str, world_model: bool, mode: str = "graded") -> str:
@@ -42,14 +43,19 @@ def _params(src: str, world_model: bool, mode: str = "graded") -> str:
     ``graded`` / ``lethal`` add the ``WorldModelLayer`` before inflation in both
     costmaps (graded step costs, or every predicted cell LETHAL, the layer's
     default); ``critic`` leaves the costmaps LiDAR-only and adds the
-    time-indexed ``WorldModelTimeCritic`` to MPPI. Returns a temp params file
+    time-indexed ``WorldModelTimeCritic`` to MPPI; ``critic_prob`` is the same,
+    weighting each cell by its probability. Returns a temp params file
     path."""
     if mode not in WM_MODES:
         raise ValueError(f"wm_mode must be one of {WM_MODES}, got '{mode}'")
     with open(src) as f:
         params = yaml.safe_load(f)
-    if world_model and mode == "critic":
-        params["controller_server"]["ros__parameters"]["FollowPath"]["critics"].append("WorldModelTimeCritic")
+    if world_model and mode.startswith("critic"):
+        mppi = params["controller_server"]["ros__parameters"]["FollowPath"]
+        mppi["critics"].append("WorldModelTimeCritic")
+        if mode == "critic_prob":
+            mppi["WorldModelTimeCritic"].update(by_probability=True, occupied_threshold=5,
+                                                cost_weight=150.0)
     elif world_model:
         for cm in ("local_costmap", "global_costmap"):
             p = params[cm][cm]["ros__parameters"]
@@ -97,7 +103,8 @@ def _setup(context):
     elif world_model and wm_nodes and runtime == "lidar":
         nodes.append(Node(
             package="world_model_runtime", executable="lidar_forecast_node", output="screen",
-            remappings=[("points", "/lidar/points")], parameters=[sim]))
+            remappings=[("points", "/lidar/points")],
+            parameters=[sim, {"change_rate": CHANGE_RATE if arg("wm_mode") == "critic_prob" else 0.0}]))
     elif world_model and wm_nodes:
         nodes += [
             # one BLAS thread: spinning BLAS workers on every core starve Nav2
@@ -134,7 +141,9 @@ def generate_launch_description():
                                           "(lidar_forecast_node: needs no head)"),
         DeclareLaunchArgument("wm_mode", default_value="graded",
                               description="how the prediction reaches Nav2: graded | lethal (WorldModelLayer "
-                                          "in the costmaps) | critic (time-indexed MPPI critic)"),
+                                          "in the costmaps) | critic (time-indexed MPPI critic) | "
+                                          "critic_prob (the same, by probability; with wm_runtime lidar, "
+                                          "people may stop, turn or set off)"),
         DeclareLaunchArgument("lifecycle_delay", default_value="5.0",
                               description="s between starting the Nav2 nodes and activating them"),
         DeclareLaunchArgument("params_file", default_value=os.path.join(share, "config", "gz_nav2.yaml")),

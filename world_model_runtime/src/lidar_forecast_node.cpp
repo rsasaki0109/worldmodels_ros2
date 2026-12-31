@@ -76,6 +76,7 @@ public:
     p.dt = declare_parameter<double>("dt", p.dt);
     p.max_speed = declare_parameter<double>("max_speed", p.max_speed);
     p.max_size = declare_parameter<double>("max_size", p.max_size);
+    p.change_rate = declare_parameter<double>("change_rate", p.change_rate);
     // points between these heights above the ground are obstacles
     min_height_ = declare_parameter<double>("min_obstacle_height", 0.3);
     max_height_ = declare_parameter<double>("max_obstacle_height", 2.0);

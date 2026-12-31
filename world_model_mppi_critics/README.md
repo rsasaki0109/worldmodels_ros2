@@ -20,7 +20,8 @@ controller's sampled trajectories against a World Model's predicted
   message arrives, each step's occupied cells are dilated once by `radius`
   (robot plus obstacle clearance).
 - **Cost.** A trajectory's cost is `cost_weight · (seconds spent in predicted
-  occupancy) ^ cost_power`. Predictions older than `max_age` are ignored.
+  occupancy) ^ cost_power`. With `by_probability`, each second counts by the highest
+  probability within `radius`. Predictions older than `max_age` are ignored.
 
 ## Use it
 
@@ -38,6 +39,8 @@ controller_server:
         occupied_threshold: 50   # OccupancyGrid value [0..100]
         radius: 0.55             # m: robot radius + clearance
         cost_weight: 60.0        # per second in predicted occupancy
+        by_probability: false    # true: weight by the cell's value; use a low threshold (5)
+                                 # and a higher cost_weight (150)
         cost_power: 1
         max_age: 1.0             # s
         transform_tolerance: 0.5 # s

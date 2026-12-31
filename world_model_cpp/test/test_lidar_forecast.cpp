@@ -138,6 +138,40 @@ int main()
   g = in.predict(0.0, 0.0, 0.0);
   check(in.moving() == 0 && blob(g, p, 3, 3.0, 0.0, 0.5).cells >= 4, "restart");
 
+  // with a change_rate: the likeliest future as before, and some chance elsewhere
+  LidarForecastParams maybe;
+  maybe.change_rate = 0.3;
+  LidarForecaster u(maybe), sure(p);
+  const auto scene = [&](double t0, double until) {        // walks, then stands
+      for (int k = static_cast<int>(std::lround(t0 * 10)); k <= std::lround(until * 10); ++k) {
+        std::vector<Point2> s;
+        person(s, 3.0, -2.0 + std::min(k * 0.1, 2.0));
+        person(s, -3.0, 0.0);                              // never moves
+        u.add_scan(k * kStep, s);
+        sure.add_scan(k * kStep, s);
+        g = u.predict(0.0, 0.0, 0.0);
+      }
+      return sure.predict(0.0, 0.0, 0.0);
+    };
+  const auto value = [&](int step, double x, double y) {
+      return static_cast<int>(g[(step * p.rows + static_cast<int>((y + 6.0) / p.resolution)) *
+               p.cols + static_cast<int>((x + 6.0) / p.resolution)]);
+    };
+  auto one = scene(0.0, 1.0);                              // at (3, -1), 1 m/s along y
+  bool same = true;
+  for (std::size_t k = 0; k < g.size(); ++k) {same = same && (g[k] >= 50) == (one[k] == 100);}
+  check(same, "above 50: the same cells as without change_rate");
+  check(value(3, 3.0, 1.1) >= 54 && value(3, 3.0, 1.1) < 80, "goes on: about exp(-0.3 * 2)");
+  check(value(3, 3.0, -1.0) > 0 && value(3, 3.0, -1.0) < 50, "may have stopped or turned back");
+  check(value(3, 3.0, -4.0) == 0, "too far to get to");
+  check(value(3, -3.0, 0.2) == 100 && value(3, -3.0, 0.9) == 0, "never moved: stays");
+  scene(1.1, 4.0);                                         // stands at (3, 0) since 2 s
+  check(u.moving() == 0, "it has stopped");
+  check(value(3, 3.0, 0.2) >= 54 && value(3, 3.0, 0.9) > 0 && value(3, 2.1, 0.0) > 0,
+    "it moved before: may set off");
+  scene(4.1, 14.0);
+  check(value(3, 3.0, 0.2) == 100 && value(3, 3.0, 0.9) == 0, "forgotten after 10 s");
+
   // empty input
   LidarForecaster none(p);
   check(none.predict(0.0, 0.0, 0.0) == std::vector<std::int8_t>(4 * 48 * 48, 0), "no scan");
@@ -154,6 +188,9 @@ int main()
     }
   }
   LidarForecastParams bad;
+  bad.change_rate = -0.1;
+  check(throws([&] {LidarForecaster{bad};}), "negative change_rate accepted");
+  bad.change_rate = 0.0;
   bad.window = 1.0;
   check(throws([&] {LidarForecaster{bad};}), "window longer than compare_after accepted");
 
