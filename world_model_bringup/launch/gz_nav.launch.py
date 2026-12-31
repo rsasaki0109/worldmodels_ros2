@@ -54,7 +54,8 @@ def _params(src: str, world_model: bool, mode: str = "graded") -> str:
         mppi = params["controller_server"]["ros__parameters"]["FollowPath"]
         mppi["critics"].append("WorldModelTimeCritic")
         if mode == "critic_prob":
-            mppi["WorldModelTimeCritic"].update(by_probability=True, occupied_threshold=5)
+            mppi["WorldModelTimeCritic"].update(by_probability=True, occupied_threshold=5,
+                                                cost_weight=150.0)
     elif world_model:
         for cm in ("local_costmap", "global_costmap"):
             p = params[cm][cm]["ros__parameters"]
