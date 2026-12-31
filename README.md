@@ -91,6 +91,18 @@ behind the left wall is space the camera cannot see: ignore it. The clip was
 chosen for its many crossings. This is a simulated world and a head made for it;
 for a real robot, [train on your own rosbag](#your-own-robot-train-from-a-rosbag).
 
+**With a 3D LiDAR instead of a camera**, nothing needs training:
+
+```bash
+ros2 launch world_model_viz lidar_forecast_demo.launch.py
+```
+
+![RViz: LiDAR points and predicted cells around the robot](docs/lidar_forecast_demo.webp)
+
+<sub>Same colours; the fainter a cell, the less likely. White is the LiDAR, here the
+input. The simulated pedestrians stop, turn and change speed at random, so some
+predictions are wrong. [How it works and how good it is](world_model_runtime/README.md#lidar_forecast_node).</sub>
+
 More demos, all without a GPU: [command line, ROS 2 runtime, Foxglove, replaying your
 own rosbag2](docs/demos.md).
 

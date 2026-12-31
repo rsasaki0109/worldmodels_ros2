@@ -17,6 +17,7 @@ setup(
         (os.path.join("share", package_name, "foxglove"), glob("foxglove/*.json")),
         (os.path.join("share", package_name, "demo"), ["demo/occupancy_head_gz.npz"]),
         (os.path.join("share", package_name, "demo", "gz_crossing"), glob("demo/gz_crossing/*")),
+        (os.path.join("share", package_name, "demo", "gz_walkers"), glob("demo/gz_walkers/*")),
     ],
     install_requires=["setuptools", "numpy"],
     zip_safe=True,

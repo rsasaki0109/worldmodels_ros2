@@ -1,7 +1,7 @@
 # Demos
 
 All of these run without a GPU, on the `dummy` adapter: a deterministic stand-in
-for a model. Those with ROS need [everything built](install.md). The demo with a trained head is in the [main README](../README.md#1-see-a-trained-head-at-work-rviz).
+for a model. Those with ROS need [everything built](install.md). The demos with a trained head and with a LiDAR are in the [main README](../README.md#1-see-a-trained-head-at-work-rviz).
 
 ## Command line, no ROS
 
