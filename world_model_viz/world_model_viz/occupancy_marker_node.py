@@ -35,6 +35,7 @@ class OccupancyMarkerNode(Node):
         super().__init__("world_model_viz")
         self.declare_parameter("frame_id", "map")
         self.declare_parameter("threshold", 20)      # min occupancy [0..100] to draw
+        self.declare_parameter("min_alpha", 0.25)    # opacity at 0; it is 0.9 at 100
         self.declare_parameter("z_step", 0.2)        # metres between future layers
         self.declare_parameter("occupancy_topic", "/world_model_runtime/future_occupancy")
         self.declare_parameter("risk_topic", "/world_model_runtime/risk_score")
@@ -42,6 +43,7 @@ class OccupancyMarkerNode(Node):
         self._frame = self.get_parameter("frame_id").get_parameter_value().string_value
         self._thresh = int(self.get_parameter("threshold").get_parameter_value().integer_value)
         self._z_step = float(self.get_parameter("z_step").get_parameter_value().double_value)
+        self._min_alpha = float(self.get_parameter("min_alpha").get_parameter_value().double_value)
         occ_topic = self.get_parameter("occupancy_topic").get_parameter_value().string_value
         risk_topic = self.get_parameter("risk_topic").get_parameter_value().string_value
 
@@ -104,9 +106,8 @@ class OccupancyMarkerNode(Node):
                 Point(x=ox + (j + 0.5) * res, y=oy + (i + 0.5) * res, z=z)
             )
             occ = float(data[i, j]) / 100.0
-            marker.colors.append(
-                ColorRGBA(r=r, g=g, b=b, a=float(np.clip(0.25 + 0.65 * occ, 0.0, 1.0)))
-            )
+            alpha = float(np.clip(self._min_alpha + (0.9 - self._min_alpha) * occ, 0.0, 1.0))
+            marker.colors.append(ColorRGBA(r=r, g=g, b=b, a=alpha))
         return marker
 
     def _risk_marker(self, stamp, horizon: int) -> Marker:

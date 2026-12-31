@@ -23,6 +23,8 @@ The README is now an overview; the details, results included, moved to `docs/`.
 - **Irregular pedestrians in Gazebo**: `gz_nav_eval.py --ped-motion irregular` (or
   `gz_crossing.launch.py ped_motion:=irregular`). They stop, turn and change speed at
   random times, the same for every condition with the same seed.
+- **`lidar_forecast_demo.launch.py`** (`world_model_viz`): the LiDAR forecast on a bundled
+  Gazebo recording, in RViz. `occupancy_marker_node` has `min_alpha`, to fade unlikely cells.
 - **`occupancy_demo.launch.py`** (`world_model_viz`): a trained head on a bundled
   Gazebo recording, in RViz. One command, no download, GPU, Gazebo or Nav2.
 - **`occupancy_bag.launch.py`** (`world_model_viz`): your own rosbag2 and trained head

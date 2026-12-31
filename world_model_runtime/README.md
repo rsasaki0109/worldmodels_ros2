@@ -18,6 +18,9 @@ colcon build --packages-up-to world_model_runtime && source install/setup.bash
 ros2 run world_model_runtime lidar_forecast_node --ros-args -r points:=/lidar/points
 ```
 
+To see it in RViz on a bundled recording, without a robot or Gazebo:
+`ros2 launch world_model_viz lidar_forecast_demo.launch.py`.
+
 It needs TF from `odom` and `base_link` to the LiDAR, as Nav2 does.
 
 **How good is it?** On recordings of real places, against the same LiDAR labels as the

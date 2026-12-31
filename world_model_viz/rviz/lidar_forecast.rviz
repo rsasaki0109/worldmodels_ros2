@@ -1,0 +1,79 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded: ~
+      Splitter Ratio: 0.5
+    Tree Height: 200
+Visualization Manager:
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Alpha: 0.4
+      Color: 160; 160; 164
+      Cell Size: 1
+      Plane Cell Count: 40
+      Offset:
+        X: 10
+        Y: 0
+        Z: 0
+      Reference Frame: odom
+    - Class: rviz_default_plugins/Axes
+      Name: Robot
+      Enabled: true
+      Length: 0.8
+      Radius: 0.08
+      Reference Frame: base_link
+    - Class: rviz_default_plugins/PointCloud2
+      Name: LiDAR
+      Enabled: true
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 255; 255; 255
+      Position Transformer: XYZ
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /lidar/points
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Predicted occupancy
+      Enabled: true
+      Namespaces:
+        future_occupancy: true
+        risk: false
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /world_model_viz/imagination
+  Global Options:
+    Background Color: 30; 30; 35
+    Fixed Frame: odom
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 12
+      Focal Point:
+        X: 1
+        Y: 0
+        Z: 0
+      Pitch: 0.95
+      Yaw: 3.14159
+      Target Frame: base_link
+Window Geometry:
+  Camera:
+    collapsed: false
+  Displays:
+    collapsed: false
+  Height: 900
+  Width: 1400
