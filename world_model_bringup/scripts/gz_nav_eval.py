@@ -176,7 +176,7 @@ def _stop(procs):
 def run_episode(node, cond, seed, a, logdir):
     log = open(os.path.join(logdir, f"ep{seed:03d}_{cond}.log"), "w")
     procs = [_launch(["gz_crossing.launch.py", f"ped_seed:={seed}", f"rtf:={a.rtf}",
-                      f"ped_start_topic:={PED_START}"], log)]
+                      f"ped_start_topic:={PED_START}", f"ped_motion:={a.ped_motion}"], log)]
     res = {"condition": cond, "seed": seed}
     try:
         node.pose, node.peds = None, {}
@@ -198,9 +198,11 @@ def run_episode(node, cond, seed, a, logdir):
         if cond.startswith("wm"):
             # after Nav2 is up: a model loading next to the lifecycle bringup
             # can starve its service calls
-            procs.append(_launch(["gz_nav.launch.py", "nav:=false", "world_model:=true", f"head:={a.head}",
+            procs.append(_launch(["gz_nav.launch.py", "nav:=false", "world_model:=true",
                                   f"model_id:={a.model_id}", f"min_period:={a.min_period}",
-                                  f"wm_runtime:={a.runtime}"], log))
+                                  f"wm_runtime:={a.runtime}"]
+                                 # ros2 launch rejects an empty value
+                                 + ([f"head:={a.head}"] if a.head else []), log))
             node.occ = 0
             if not node.spin_until(lambda: node.occ >= 3, 120):
                 return {**res, "error": "no future_occupancy from the world model"}
@@ -281,6 +283,8 @@ def main() -> int:
     ap.add_argument("--model-id", default="pixels")
     ap.add_argument("--runtime", default="python", choices=["python", "cpp", "lidar"],
                     help="which node predicts; lidar needs no --head (use one --out file per runtime)")
+    ap.add_argument("--ped-motion", default="straight", choices=["straight", "irregular"],
+                    help="irregular: the peds stop, turn and change speed at random (use its own --out file)")
     ap.add_argument("--min-period", type=float, default=0.2)
     ap.add_argument("--goal", type=lambda s: tuple(float(v) for v in s.split(",")), default=(21.0, 0.0))
     ap.add_argument("--timeout", type=float, default=120.0, help="sim seconds per episode")
